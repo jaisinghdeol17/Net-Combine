@@ -1,0 +1,45 @@
+name: Website
+
+# Publishes the website in site/ to GitHub Pages:
+# https://jaisinghdeol17.github.io/Net-Combine/
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "docs/images/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble site
+        run: |
+          mkdir -p _site/images _site/fonts
+          cp -r site/. _site/
+          cp docs/images/*.png _site/images/
+          cp internal/ui/fonts/Inter-Regular.ttf internal/ui/fonts/Inter-SemiBold.ttf internal/ui/fonts/Inter-ExtraBold.ttf _site/fonts/
+          touch _site/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

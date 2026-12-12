@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NetCombine: combine your internet connections on Windows</title>
+  <meta name="description" content="Free, open-source Windows app that combines Wi-Fi, Ethernet and phone tethering into one faster internet connection. No VPN server, no subscription.">
+  <meta name="theme-color" content="#060608">
+  <link rel="icon" type="image/png" href="images/logo.png">
+  <link rel="canonical" href="https://jaisinghdeol17.github.io/Net-Combine/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="NetCombine: combine your internet connections on Windows">
+  <meta property="og:description" content="Use Wi-Fi, Ethernet and phone tethering at the same time. Free and open source.">
+  <meta property="og:url" content="https://jaisinghdeol17.github.io/Net-Combine/">
+  <meta property="og:image" content="https://jaisinghdeol17.github.io/Net-Combine/images/dashboard.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap nav-inner">
+      <a class="brand" href="#top"><img src="images/logo.png" alt="" width="28" height="28">NetCombine</a>
+      <nav class="nav-links" aria-label="Main">
+        <a href="#features">Features</a>
+        <a href="#how">How it works</a>
+        <a href="#faq">FAQ</a>
+        <a href="https://github.com/jaisinghdeol17/Net-Combine" class="gh">GitHub</a>
+        <a href="#download" class="btn btn-sm btn-primary">Download</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="wrap">
+        <p class="eyebrow"><span class="dot"></span>Free &amp; open source · Windows 10 &amp; 11</p>
+        <h1>Every internet connection.<br><span class="grad">One faster PC.</span></h1>
+        <p class="lead">NetCombine uses your Ethernet, Wi-Fi and phone tethering <em>at the same time</em>, so downloads, game updates and busy browser tabs get the bandwidth of all of them. No VPN server, no subscription.</p>
+        <div class="cta">
+          <a class="btn btn-primary btn-lg" id="hero-download" href="https://github.com/jaisinghdeol17/Net-Combine/releases/latest/download/NetCombine-Setup.exe">
+            <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M3 5.5 10.5 4.4v7H3zm0 13 7.5 1.1v-7.1H3zm8.5 1.2L21 21v-8.6h-9.5zm0-15.4v7.1H21V3z"/></svg>
+            <span id="hero-label">Download for Windows</span>
+          </a>
+          <a class="btn btn-ghost btn-lg" href="https://github.com/jaisinghdeol17/Net-Combine">View on GitHub</a>
+        </div>
+        <p class="meta"><span id="version">Latest version</span> · <span id="arch-note">Intel/AMD and ARM64</span> · <a href="#download">Other downloads</a></p>
+        <div class="shot">
+          <img src="images/dashboard.png" alt="NetCombine dashboard combining Ethernet and Wi-Fi at 300 Mbps" width="1620" height="873">
+        </div>
+      </div>
+    </section>
+
+    <section class="winget">
+      <div class="wrap winget-inner">
+        <div>
+          <h2 class="h3">Prefer the command line?</h2>
+          <p>Install with <strong>winget</strong>. It picks the right version for your PC automatically.</p>
+        </div>
+        <div class="code">
+          <code id="winget-cmd">winget install jaisinghdeol17.NetCombine</code>
+          <button class="copy" type="button" data-copy="winget install jaisinghdeol17.NetCombine" aria-label="Copy winget command">Copy</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="section">
+      <div class="wrap">
+        <h2>Built to make every link count</h2>
+        <div class="grid">
+          <article class="card"><div class="ico ico-blue">⇉</div><h3>Combine everything</h3><p>Ethernet, Wi-Fi, USB tethering and phone hotspots, all working together at the same time.</p></article>
+          <article class="card"><div class="ico ico-green">⚖</div><h3>Smart balancing</h3><p><strong>Auto</strong> mode weighs each link by measured speed and latency. <strong>Equal</strong> mode splits connections evenly.</p></article>
+          <article class="card"><div class="ico ico-violet">↻</div><h3>Instant failover</h3><p>Switch a link off or lose it, and its connections move to the others without restarting anything.</p></article>
+          <article class="card"><div class="ico ico-blue">▤</div><h3>Live dashboard</h3><p>Per-link speed, traffic share and connections, plus the apps using the most bandwidth.</p></article>
+          <article class="card"><div class="ico ico-green">⚡</div><h3>Native and light</h3><p>One small native app for Intel, AMD and ARM64. Under 1% CPU when idle, about 3.9 Gbit/s engine throughput.</p></article>
+          <article class="card"><div class="ico ico-violet">🔒</div><h3>Private by design</h3><p>No relay or VPN servers, no account, no tracking. Each connection goes straight from your own adapter to the internet.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section id="how" class="section alt">
+      <div class="wrap how">
+        <div>
+          <h2>How it works</h2>
+          <ol class="steps">
+            <li><span>1</span><div><h3>Connect two or more networks</h3><p>For example your home Wi-Fi plus a USB-tethered phone, or Ethernet plus Wi-Fi.</p></div></li>
+            <li><span>2</span><div><h3>Press GO</h3><p>NetCombine checks that each link really reaches the internet, then adds a virtual network adapter that Windows sends its traffic through.</p></div></li>
+            <li><span>3</span><div><h3>Traffic is shared out</h3><p>Every new connection is opened on the best link at that moment. Press Stop and Windows goes straight back to normal.</p></div></li>
+          </ol>
+          <p class="note">Balancing is per connection: browsers, Steam, game launchers and download managers, which open many connections at once, benefit the most. <a href="https://github.com/jaisinghdeol17/Net-Combine/blob/main/docs/ARCHITECTURE.md">Technical details →</a></p>
+        </div>
+        <img class="how-shot" src="images/ready.png" alt="NetCombine ready screen with the GO button" width="1620" height="873" loading="lazy">
+      </div>
+    </section>
+
+    <section id="download" class="section">
+      <div class="wrap">
+        <h2>Download</h2>
+        <p class="sub">Free for Windows 10 and 11 (64-bit). Everything NetCombine needs is included, with nothing else to install.</p>
+        <div class="dl-grid">
+          <article class="dl-card" id="card-x64">
+            <h3>Intel or AMD <span class="tag">most PCs</span></h3>
+            <a class="btn btn-primary" href="https://github.com/jaisinghdeol17/Net-Combine/releases/latest/download/NetCombine-Setup.exe">Installer (.exe)</a>
+            <a class="btn btn-ghost" href="https://github.com/jaisinghdeol17/Net-Combine/releases/latest/download/NetCombine.exe">Portable app</a>
+          </article>
+          <article class="dl-card" id="card-arm64">
+            <h3>ARM64 <span class="tag">e.g. Snapdragon</span></h3>
+            <a class="btn btn-primary" href="https://github.com/jaisinghdeol17/Net-Combine/releases/latest/download/NetCombine-Setup-arm64.exe">Installer (.exe)</a>
+            <a class="btn btn-ghost" href="https://github.com/jaisinghdeol17/Net-Combine/releases/latest/download/NetCombine-arm64.exe">Portable app</a>
+          </article>
+        </div>
+        <div class="tips">
+          <p><strong>Which one do I need?</strong> Open <em>Settings → System → About</em> and check <em>System type</em>. "x64-based processor" means Intel/AMD; "ARM-based processor" means ARM64. If you pick the wrong one, Setup tells you.</p>
+          <p><strong>Seeing "Windows protected your PC"?</strong> NetCombine isn't code-signed yet, so Windows SmartScreen may warn about the download. Click <em>More info → Run anyway</em>, or install with winget above. You can verify every file with the SHA-256 checksums on the <a href="https://github.com/jaisinghdeol17/Net-Combine/releases/latest">release page</a>.</p>
+          <p><strong>Requirements:</strong> two or more internet connections and administrator rights (NetCombine asks when it starts, because it creates a virtual network adapter).</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq" class="section alt">
+      <div class="wrap narrow">
+        <h2>Questions</h2>
+        <details><summary>Will a single download get faster?</summary><p>NetCombine balances per connection, and each connection uses one link. Apps that open many connections at once (browsers, Steam, launchers, download managers, torrent clients) benefit the most. A single connection still runs at the speed of the link it was given.</p></details>
+        <details><summary>Is my traffic sent through someone else's server?</summary><p>No. There's no relay or VPN server. Each connection goes directly from one of your own adapters to its destination, exactly as it would without NetCombine.</p></details>
+        <details><summary>Does it work with IPv6?</summary><p>Version 1.0 combines IPv4 traffic. While combining, IPv6 connections are refused immediately, so apps switch to IPv4 within a millisecond instead of bypassing NetCombine.</p></details>
+        <details><summary>Why does it need administrator rights?</summary><p>It creates a virtual network adapter (using the signed open-source Wintun driver) and adds routes, which Windows only allows for administrators. Stopping NetCombine removes the routes and restores normal networking.</p></details>
+        <details><summary>How do I uninstall it?</summary><p>Settings → Apps → Installed apps → NetCombine → Uninstall, or <code>winget uninstall jaisinghdeol17.NetCombine</code>. The app, shortcuts and routes are removed.</p></details>
+        <details><summary>Something isn't working. Where do I get help?</summary><p>Open an issue on <a href="https://github.com/jaisinghdeol17/Net-Combine/issues/new/choose">GitHub</a> and include the relevant lines from <code>%LOCALAPPDATA%\NetCombine\netcombine.log</code>.</p></details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap foot-inner">
+      <div class="brand"><img src="images/logo.png" alt="" width="22" height="22">NetCombine</div>
+      <nav aria-label="Footer">
+        <a href="https://github.com/jaisinghdeol17/Net-Combine">GitHub</a>
+        <a href="https://github.com/jaisinghdeol17/Net-Combine/releases">Releases</a>
+        <a href="https://github.com/jaisinghdeol17/Net-Combine/blob/main/CHANGELOG.md">Changelog</a>
+        <a href="https://github.com/jaisinghdeol17/Net-Combine/blob/main/SECURITY.md">Security</a>
+        <a href="https://github.com/jaisinghdeol17/Net-Combine/blob/main/LICENSE">MIT License</a>
+      </nav>
+      <p class="small">Made by <a href="https://github.com/jaisinghdeol17">jaisinghdeol17</a>. This site uses no cookies or tracking.</p>
+    </div>
+  </footer>
+</body>
+</html>

@@ -12,7 +12,7 @@
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6)](#requirements)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-[**Download**](https://github.com/jaisinghdeol17/Net-Combine/releases/latest) · [How it works](docs/ARCHITECTURE.md) · [Changelog](CHANGELOG.md) · [Report a bug](https://github.com/jaisinghdeol17/Net-Combine/issues/new/choose)
+[**Website**](https://jaisinghdeol17.github.io/Net-Combine/) · [**Download**](https://github.com/jaisinghdeol17/Net-Combine/releases/latest) · [How it works](docs/ARCHITECTURE.md) · [Changelog](CHANGELOG.md) · [Report a bug](https://github.com/jaisinghdeol17/Net-Combine/issues/new/choose)
 
 <img src="docs/images/dashboard.png" alt="NetCombine dashboard combining Ethernet and Wi-Fi" width="860">
 
@@ -163,6 +163,8 @@ The engine benchmarks push real TCP traffic through the full packet path using a
 | `internal/ui` | Native GPU-rendered interface (Gio) and tray icon |
 | `internal/preflight` | Link health and latency checks |
 | `internal/dnscache` | TTL-aware DNS response cache |
+| `site` | Project website, published to GitHub Pages by `.github/workflows/pages.yml` |
+| `packaging/winget` | winget package manifests |
 
 ## Contributing
 
