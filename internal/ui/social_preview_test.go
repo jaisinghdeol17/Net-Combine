@@ -111,10 +111,10 @@ func TestRenderSocialPreview(t *testing.T) {
 				)
 			}),
 			layout.Rigid(layout.Spacer{Height: 40}.Layout),
-			layout.Rigid(label(58, "Every internet connection.", colText, font.ExtraBold)),
-			layout.Rigid(label(58, "One faster PC.", colRx, font.ExtraBold)),
+			layout.Rigid(label(58, "Merge your internet connections.", colText, font.ExtraBold)),
+			layout.Rigid(label(58, "Use them as one.", colRx, font.ExtraBold)),
 			layout.Rigid(layout.Spacer{Height: 24}.Layout),
-			layout.Rigid(label(24, "Combine Wi-Fi, Ethernet and phone tethering into one faster connection.", colMuted, font.Normal)),
+			layout.Rigid(label(24, "Wi-Fi, Ethernet and phone tethering, working together for more speed.", colMuted, font.Normal)),
 			layout.Rigid(layout.Spacer{Height: 38}.Layout),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{}.Layout(gtx,
