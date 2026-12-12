@@ -1,0 +1,60 @@
+# Contributing to NetCombine
+
+Thanks for taking the time to help. Bug reports, feature ideas, documentation fixes and code are
+all welcome.
+
+## Reporting bugs and requesting features
+
+- Search [existing issues](https://github.com/jaisinghdeol17/Net-Combine/issues) first.
+- Use the **Bug report** or **Feature request** template when opening a new issue.
+- For bugs, include your Windows version, your adapters (for example "Ethernet + iPhone USB
+  tethering"), the NetCombine version, and the relevant lines from
+  `%LOCALAPPDATA%\NetCombine\netcombine.log`.
+- **Security issues:** don't open a public issue. Follow [SECURITY.md](SECURITY.md).
+
+## Development setup
+
+You need Windows 10/11 (x64), [Go](https://go.dev/dl/) at the version in `go.mod`, and Git.
+
+```powershell
+git clone https://github.com/jaisinghdeol17/Net-Combine.git
+cd Net-Combine
+.\build.ps1          # resources, app, installer, go vet, tests
+```
+
+Running the app needs administrator rights (UAC prompt) and at least two connections. Most of the
+engine can be tested without either:
+
+```powershell
+go test ./...                                                     # unit and end-to-end tests
+go test ./internal/engine -run '^$' -bench . -benchtime 1000x     # throughput benchmarks
+go test -tags uipreview -run TestRenderPreviews ./internal/ui -args -out=preview   # UI screenshots
+```
+
+## Pull requests
+
+1. Fork the repository and create a branch from `main` (for example `fix/dns-timeout`).
+2. Keep each pull request focused on one change.
+3. Add or update tests for behaviour changes. Engine changes should keep the benchmarks green and
+   not regress throughput.
+4. Make sure `gofmt -l .` prints nothing for files you touched, and `go vet ./...` and
+   `go test ./...` pass.
+5. Update `CHANGELOG.md` under **Unreleased** for user-visible changes.
+6. Describe *what* changed and *why* in the pull request, and how you tested it.
+
+### Code style
+
+- Standard Go formatting (`gofmt`) and idiomatic Go.
+- No cgo: the app must keep building with `CGO_ENABLED=0`.
+- Avoid allocations and locks on the per-packet and per-byte paths in `internal/engine`.
+- Windows-only code goes in `_windows.go` files or packages that are clearly Windows-specific.
+
+## Releases
+
+Maintainers bump `AppVersion` in `internal/installer/install.go` and the manifest version in
+`internal/logo/logo.go`, update `CHANGELOG.md`, run `build.ps1`, tag `vX.Y.Z`, and attach
+`NetCombine-Setup.exe` and `NetCombine.exe` with their SHA-256 checksums to a GitHub release.
+
+## Code of conduct
+
+By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md).

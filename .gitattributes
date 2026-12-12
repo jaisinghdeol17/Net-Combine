@@ -1,0 +1,16 @@
+# Normalize text files to LF in the repository
+* text=auto
+
+*.go     text eol=lf
+*.md     text
+*.yml    text
+*.ps1    text eol=crlf
+
+# Binary files
+*.exe    binary
+*.dll    binary
+*.syso   binary
+*.ttf    binary
+*.png    binary
+*.gz     binary
+*.pgo    binary

@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and test (Windows x64)
+    runs-on: windows-latest
+    env:
+      CGO_ENABLED: "0"
+      GOAMD64: v2
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Generate app resources
+        run: go run ./cmd/genicon
+
+      - name: Build NetCombine.exe
+        run: go build -trimpath -ldflags="-H windowsgui -s -w" -o NetCombine.exe ./cmd/netcombine
+
+      - name: Package installer payload
+        run: go run ./cmd/geninstaller NetCombine.exe
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test
+        run: go test -count=1 ./...
+
+      - name: Build NetCombine-Setup.exe
+        run: go build -trimpath -ldflags="-H windowsgui -s -w" -o NetCombine-Setup.exe ./cmd/installer
+
+      - name: Upload binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: NetCombine-${{ github.sha }}
+          path: |
+            NetCombine.exe
+            NetCombine-Setup.exe
+          retention-days: 14

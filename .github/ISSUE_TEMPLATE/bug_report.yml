@@ -1,0 +1,52 @@
+name: Bug report
+description: Something isn't working as expected
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! For security problems, please use a [private security report](https://github.com/jaisinghdeol17/Net-Combine/security/advisories/new) instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Connect Ethernet and Wi-Fi
+        2. Press GO
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: NetCombine version
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      description: Run `winver` to check.
+      placeholder: "Windows 11 24H2"
+    validations:
+      required: true
+  - type: textarea
+    id: adapters
+    attributes:
+      label: Network connections
+      description: Which adapters were enabled, and their approximate speeds?
+      placeholder: "Ethernet (300 Mbps fiber) + Wi-Fi (75 Mbps) + iPhone USB tethering"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log output
+      description: Relevant lines from `%LOCALAPPDATA%\NetCombine\netcombine.log`. Remove anything you consider private.
+      render: text
