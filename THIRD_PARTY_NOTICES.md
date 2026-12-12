@@ -6,7 +6,7 @@ the linked sources and in each module's directory (`go mod download -json <modul
 
 | Component | Used for | License |
 | --- | --- | --- |
-| [Wintun](https://www.wintun.net/) `wintun.dll` 0.14.1 (WireGuard LLC) | Virtual network adapter driver | [Prebuilt Binaries License](https://git.zx2c4.com/wintun/tree/prebuilt-binaries-license.txt): redistributed unmodified and signed |
+| [Wintun](https://www.wintun.net/) `wintun.dll` 0.14.1 for amd64 and arm64 (WireGuard LLC) | Virtual network adapter driver | Prebuilt Binaries License ([`internal/wintun/bin/LICENSE.txt`](internal/wintun/bin/LICENSE.txt)): official signed DLLs from wintun.net, redistributed unmodified and used only through the Wintun API |
 | [golang.zx2c4.com/wintun](https://git.zx2c4.com/wintun-go/) | Go bindings for Wintun | MIT |
 | [golang.zx2c4.com/wireguard](https://git.zx2c4.com/wireguard-go/) | `tun` device interface | MIT |
 | [gVisor](https://github.com/google/gvisor) `gvisor.dev/gvisor` | User-space TCP/IP stack | Apache License 2.0 |

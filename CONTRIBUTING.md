@@ -14,7 +14,7 @@ all welcome.
 
 ## Development setup
 
-You need Windows 10/11 (x64), [Go](https://go.dev/dl/) at the version in `go.mod`, and Git.
+You need Windows 10/11 (x64 or ARM64), [Go](https://go.dev/dl/) at the version in `go.mod`, and Git.
 
 ```powershell
 git clone https://github.com/jaisinghdeol17/Net-Combine.git
@@ -53,7 +53,8 @@ go test -tags uipreview -run TestRenderPreviews ./internal/ui -args -out=preview
 
 Maintainers bump `AppVersion` in `internal/installer/install.go` and the manifest version in
 `internal/logo/logo.go`, update `CHANGELOG.md`, run `build.ps1`, tag `vX.Y.Z`, and attach
-`NetCombine-Setup.exe` and `NetCombine.exe` with their SHA-256 checksums to a GitHub release.
+`NetCombine-Setup.exe`, `NetCombine.exe`, `NetCombine-Setup-arm64.exe` and `NetCombine-arm64.exe` with
+their SHA-256 checksums to a GitHub release.
 
 ## Code of conduct
 

@@ -11,11 +11,24 @@ permissions:
 
 jobs:
   build:
-    name: Build and test (Windows x64)
-    runs-on: windows-latest
+    name: Build and test (${{ matrix.label }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            arch: amd64
+            label: Windows x64
+            suffix: ""
+          - os: windows-11-arm
+            arch: arm64
+            label: Windows ARM64
+            suffix: "-arm64"
     env:
       CGO_ENABLED: "0"
       GOAMD64: v1
+      GOARCH: ${{ matrix.arch }}
     steps:
       - uses: actions/checkout@v4
 
@@ -26,26 +39,26 @@ jobs:
       - name: Generate app resources
         run: go run ./cmd/genicon
 
-      - name: Build NetCombine.exe
-        run: go build -trimpath -ldflags="-H windowsgui -s -w" -o NetCombine.exe ./cmd/netcombine
+      - name: Build NetCombine${{ matrix.suffix }}.exe
+        run: go build -trimpath -ldflags="-H windowsgui -s -w" -o NetCombine${{ matrix.suffix }}.exe ./cmd/netcombine
 
       - name: Package installer payload
-        run: go run ./cmd/geninstaller NetCombine.exe
+        run: go run ./cmd/geninstaller NetCombine${{ matrix.suffix }}.exe ${{ matrix.arch }}
 
       - name: Vet
         run: go vet ./...
 
-      - name: Test
+      - name: Test (native ${{ matrix.arch }})
         run: go test -count=1 ./...
 
-      - name: Build NetCombine-Setup.exe
-        run: go build -trimpath -ldflags="-H windowsgui -s -w" -o NetCombine-Setup.exe ./cmd/installer
+      - name: Build NetCombine-Setup${{ matrix.suffix }}.exe
+        run: go build -trimpath -ldflags="-H windowsgui -s -w" -o NetCombine-Setup${{ matrix.suffix }}.exe ./cmd/installer
 
       - name: Upload binaries
         uses: actions/upload-artifact@v4
         with:
-          name: NetCombine-${{ github.sha }}
+          name: NetCombine-${{ matrix.arch }}-${{ github.sha }}
           path: |
-            NetCombine.exe
-            NetCombine-Setup.exe
+            NetCombine${{ matrix.suffix }}.exe
+            NetCombine-Setup${{ matrix.suffix }}.exe
           retention-days: 14

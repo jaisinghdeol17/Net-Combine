@@ -21,7 +21,9 @@ First public release.
 - System tray icon with open, start/stop and exit actions; single-instance window.
 - Self-contained installer with Start menu and desktop shortcuts and an Apps & Features uninstaller.
   Setup installs the signed `wintun.dll` up front (checksum-verified) and checks that the PC is
-  supported (64-bit Intel/AMD) before installing.
+  supported before installing, pointing users to the right download if not.
+- Native **ARM64** build (`NetCombine-Setup-arm64.exe`, `NetCombine-arm64.exe`) with the official
+  signed ARM64 Wintun driver library, for Windows on ARM PCs such as Snapdragon laptops.
 - Headless mode (`-headless`) and CPU profiling (`-cpuprofile <file>`).
 - Engine benchmarks that run the full packet path without administrator rights.
 

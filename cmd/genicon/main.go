@@ -7,11 +7,14 @@ import (
 	"netcombine/internal/logo"
 )
 
+// Writes the icon + requireAdministrator manifest resources for every supported architecture.
 func main() {
-	const outPath = "cmd/netcombine/resource_windows_amd64.syso"
-	if err := logo.WriteRsrcSyso(outPath); err != nil {
-		fmt.Fprintf(os.Stderr, "failed to write %s: %v\n", outPath, err)
-		os.Exit(1)
+	for _, arch := range []string{"amd64", "arm64"} {
+		outPath := "cmd/netcombine/resource_windows_" + arch + ".syso"
+		if err := logo.WriteRsrcSysoArch(outPath, arch); err != nil {
+			fmt.Fprintf(os.Stderr, "failed to write %s: %v\n", outPath, err)
+			os.Exit(1)
+		}
+		fmt.Println("Generated", outPath)
 	}
-	fmt.Println("Generated", outPath)
 }

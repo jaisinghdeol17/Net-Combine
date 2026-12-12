@@ -1,7 +1,6 @@
 package main
 
 import (
-	_ "embed"
 	"flag"
 	"fmt"
 	"os"
@@ -12,8 +11,8 @@ import (
 	"gioui.org/app"
 )
 
-//go:embed payload/NetCombine.exe.gz
-var netCombinePayloadGzip []byte
+// netCombinePayloadGzip (the gzipped NetCombine.exe for this architecture) is embedded by
+// payload_<arch>.go; cmd/geninstaller writes payload/NetCombine-<arch>.exe.gz.
 
 func main() {
 	uninstallMode := flag.Bool("uninstall", false, "Uninstall NetCombine cleanly")

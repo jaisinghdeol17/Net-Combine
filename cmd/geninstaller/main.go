@@ -11,13 +11,22 @@ import (
 )
 
 func main() {
+	// Usage: geninstaller [NetCombine.exe] [amd64|arm64]
 	srcExe := "NetCombine.exe"
 	if len(os.Args) > 1 && os.Args[1] != "" {
 		srcExe = os.Args[1]
 	}
+	arch := "amd64"
+	if len(os.Args) > 2 && os.Args[2] != "" {
+		arch = os.Args[2]
+	}
+	if arch != "amd64" && arch != "arm64" {
+		fmt.Fprintf(os.Stderr, "unsupported architecture %q\n", arch)
+		os.Exit(1)
+	}
 
-	const payloadOut = "cmd/installer/payload/NetCombine.exe.gz"
-	const sysoOut = "cmd/installer/resource_windows_amd64.syso"
+	payloadOut := "cmd/installer/payload/NetCombine-" + arch + ".exe.gz"
+	sysoOut := "cmd/installer/resource_windows_" + arch + ".syso"
 
 	if err := os.MkdirAll(filepath.Dir(payloadOut), 0o755); err != nil {
 		fmt.Fprintf(os.Stderr, "mkdir failed: %v\n", err)
@@ -51,7 +60,7 @@ func main() {
 	_ = zw.Close()
 	_ = out.Close()
 
-	if err := logo.WriteInstallerRsrcSyso(sysoOut); err != nil {
+	if err := logo.WriteInstallerRsrcSysoArch(sysoOut, arch); err != nil {
 		fmt.Fprintf(os.Stderr, "write installer syso failed: %v\n", err)
 		os.Exit(1)
 	}

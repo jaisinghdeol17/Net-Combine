@@ -31,8 +31,14 @@ Most PCs have more than one way online (a wired connection, Wi-Fi, a phone hotsp
 
 ## Download and install
 
-1. Download **`NetCombine-Setup.exe`** from the [latest release](https://github.com/jaisinghdeol17/Net-Combine/releases/latest)
-   (or `NetCombine.exe` for a portable copy that needs no install).
+1. Download the installer for your PC from the [latest release](https://github.com/jaisinghdeol17/Net-Combine/releases/latest):
+
+   | Your PC | Installer | Portable (no install) |
+   | --- | --- | --- |
+   | Intel or AMD processor (most PCs) | **`NetCombine-Setup.exe`** | `NetCombine.exe` |
+   | ARM64 processor (e.g. Snapdragon) | **`NetCombine-Setup-arm64.exe`** | `NetCombine-arm64.exe` |
+
+   Not sure? Open **Settings → System → About** and look at *System type*: "x64-based processor" means Intel/AMD, "ARM-based processor" means ARM64. If you pick the wrong one, Setup tells you which one to get.
 2. Run it and approve the Windows administrator (UAC) prompt.
 3. Connect at least two networks, for example Ethernet plus Wi-Fi or a USB-tethered phone.
 4. Press **GO**.
@@ -42,7 +48,7 @@ Most PCs have more than one way online (a wired connection, Wi-Fi, a phone hotsp
 
 ### Requirements
 
-- Windows 10 or 11, 64-bit, on any Intel or AMD processor (x64). ARM64 PCs (such as Snapdragon laptops) aren't supported yet; Setup tells you if your PC is one.
+- Windows 10 or 11, 64-bit: any Intel or AMD (x64) PC, or an ARM64 PC with the ARM64 build
 - Administrator rights. NetCombine creates a virtual network adapter and adjusts routes, which Windows only allows for administrators. It asks for them when it starts.
 - Two or more working internet connections
 
@@ -71,7 +77,7 @@ Nothing else needs to be installed: no .NET, Visual C++ runtime or drivers to do
 
 ## How it works
 
-NetCombine adds a virtual network adapter ([Wintun](https://www.wintun.net/), the driver used by WireGuard) and points Windows' traffic at it using two `/1` routes. These override the default route without replacing it, so stopping NetCombine instantly restores your normal setup. Packets from the adapter go into a user-space TCP/IP stack ([gVisor](https://gvisor.dev/)) running inside the app. Each new TCP connection or UDP flow is then opened on a real adapter chosen by the load balancer, and data is relayed in both directions.
+NetCombine adds a virtual network adapter ([Wintun](https://www.wintun.net/), a signed open-source virtual network adapter driver) and points Windows' traffic at it using two `/1` routes. These override the default route without replacing it, so stopping NetCombine instantly restores your normal setup. Packets from the adapter go into a user-space TCP/IP stack ([gVisor](https://gvisor.dev/)) running inside the app. Each new TCP connection or UDP flow is then opened on a real adapter chosen by the load balancer, and data is relayed in both directions.
 
 DNS is answered locally from a cache and resolved over all links at once (Cloudflare `1.1.1.1` and Google `8.8.8.8`), so the fastest link answers.
 
@@ -119,7 +125,7 @@ cd Net-Combine
 .\build.ps1
 ```
 
-`build.ps1` generates the icon and manifest resources, builds `NetCombine.exe`, packs it into the `NetCombine-Setup.exe` installer, and runs `go vet` and the unit tests. Release builds target baseline x86-64 (`GOAMD64=v1`, so they run on every 64-bit Intel and AMD CPU) and use `-trimpath` and profile-guided optimization (`cmd/netcombine/default.pgo`).
+`build.ps1` generates the icon and manifest resources, builds the app and installer for both x64 and ARM64 (`NetCombine.exe`, `NetCombine-Setup.exe`, `NetCombine-arm64.exe`, `NetCombine-Setup-arm64.exe`), and runs `go vet` and the unit tests. The x64 build targets baseline x86-64 (`GOAMD64=v1`, so it runs on every 64-bit Intel and AMD CPU); all builds use `-trimpath` and profile-guided optimization (`cmd/netcombine/default.pgo`). CI runs the tests natively on both Windows x64 and Windows ARM64.
 
 ### Tests and benchmarks
 

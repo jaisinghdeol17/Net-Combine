@@ -155,17 +155,17 @@ func EncodeIconDIB(img *image.NRGBA) []byte {
 	buf.Grow(40 + xorStride*h + andSize)
 
 	// BITMAPINFOHEADER (40 bytes)
-	_ = binary.Write(&buf, binary.LittleEndian, uint32(40))   // biSize
-	_ = binary.Write(&buf, binary.LittleEndian, int32(w))     // biWidth
-	_ = binary.Write(&buf, binary.LittleEndian, int32(h*2))   // biHeight (XOR + AND)
-	_ = binary.Write(&buf, binary.LittleEndian, uint16(1))    // biPlanes
-	_ = binary.Write(&buf, binary.LittleEndian, uint16(32))   // biBitCount
-	_ = binary.Write(&buf, binary.LittleEndian, uint32(0))    // biCompression (BI_RGB)
-	_ = binary.Write(&buf, binary.LittleEndian, uint32(0))    // biSizeImage
-	_ = binary.Write(&buf, binary.LittleEndian, int32(0))     // biXPelsPerMeter
-	_ = binary.Write(&buf, binary.LittleEndian, int32(0))     // biYPelsPerMeter
-	_ = binary.Write(&buf, binary.LittleEndian, uint32(0))    // biClrUsed
-	_ = binary.Write(&buf, binary.LittleEndian, uint32(0))    // biClrImportant
+	_ = binary.Write(&buf, binary.LittleEndian, uint32(40)) // biSize
+	_ = binary.Write(&buf, binary.LittleEndian, int32(w))   // biWidth
+	_ = binary.Write(&buf, binary.LittleEndian, int32(h*2)) // biHeight (XOR + AND)
+	_ = binary.Write(&buf, binary.LittleEndian, uint16(1))  // biPlanes
+	_ = binary.Write(&buf, binary.LittleEndian, uint16(32)) // biBitCount
+	_ = binary.Write(&buf, binary.LittleEndian, uint32(0))  // biCompression (BI_RGB)
+	_ = binary.Write(&buf, binary.LittleEndian, uint32(0))  // biSizeImage
+	_ = binary.Write(&buf, binary.LittleEndian, int32(0))   // biXPelsPerMeter
+	_ = binary.Write(&buf, binary.LittleEndian, int32(0))   // biYPelsPerMeter
+	_ = binary.Write(&buf, binary.LittleEndian, uint32(0))  // biClrUsed
+	_ = binary.Write(&buf, binary.LittleEndian, uint32(0))  // biClrImportant
 
 	// Bottom-up BGRA pixel rows
 	for y := h - 1; y >= 0; y-- {
@@ -188,22 +188,44 @@ func EncodeIconDIB(img *image.NRGBA) []byte {
 // manifest, so Windows shows the UAC prompt (with NetCombine's logo) every time the app starts.
 // The Wintun adapter and route changes need Administrator rights, so the app always elevates.
 func WriteRsrcSyso(outPath string) error {
-	return writeRsrcSyso(outPath, adminManifest("NetCombine", "NetCombine"))
+	return WriteRsrcSysoArch(outPath, "amd64")
+}
+
+// WriteRsrcSysoArch is WriteRsrcSyso for a specific GOARCH ("amd64" or "arm64").
+func WriteRsrcSysoArch(outPath, goarch string) error {
+	return writeRsrcSyso(outPath, adminManifest("NetCombine", "NetCombine", goarch), goarch)
 }
 
 // WriteInstallerRsrcSyso generates a Windows AMD64 COFF .rsrc object file containing both
 // multi-resolution icon resources and a requireAdministrator UAC application manifest.
 func WriteInstallerRsrcSyso(outPath string) error {
-	return writeRsrcSyso(outPath, adminManifest("NetCombine.Setup", "NetCombine Setup"))
+	return WriteInstallerRsrcSysoArch(outPath, "amd64")
 }
 
-func adminManifest(name, description string) string {
-	return fmt.Sprintf(adminManifestXML, name, description)
+// WriteInstallerRsrcSysoArch is WriteInstallerRsrcSyso for a specific GOARCH ("amd64" or "arm64").
+func WriteInstallerRsrcSysoArch(outPath, goarch string) error {
+	return writeRsrcSyso(outPath, adminManifest("NetCombine.Setup", "NetCombine Setup", goarch), goarch)
+}
+
+func adminManifest(name, description, goarch string) string {
+	return fmt.Sprintf(adminManifestXML, goarch, name, description)
+}
+
+// coffMachine returns the COFF machine type and the ADDR32NB relocation type for goarch.
+func coffMachine(goarch string) (machine, addr32nb uint16, err error) {
+	switch goarch {
+	case "amd64":
+		return 0x8664, 0x0003, nil // IMAGE_FILE_MACHINE_AMD64, IMAGE_REL_AMD64_ADDR32NB
+	case "arm64":
+		return 0xAA64, 0x0002, nil // IMAGE_FILE_MACHINE_ARM64, IMAGE_REL_ARM64_ADDR32NB
+	default:
+		return 0, 0, fmt.Errorf("unsupported GOARCH %q for Windows resources", goarch)
+	}
 }
 
 const adminManifestXML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity version="1.0.0.0" processorArchitecture="amd64" name="%s" type="win32"/>
+  <assemblyIdentity version="1.0.0.0" processorArchitecture="%s" name="%s" type="win32"/>
   <description>%s</description>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
     <security>
@@ -214,7 +236,11 @@ const adminManifestXML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?
   </trustInfo>
 </assembly>`
 
-func writeRsrcSyso(outPath string, manifestXML string) error {
+func writeRsrcSyso(outPath string, manifestXML string, goarch string) error {
+	machine, relocType, err := coffMachine(goarch)
+	if err != nil {
+		return err
+	}
 	withAdminManifest := manifestXML != ""
 	sizes := []int{16, 32, 48, 256}
 	type iconEntry struct {
@@ -366,13 +392,13 @@ func writeRsrcSyso(outPath string, manifestXML string) error {
 
 	var out bytes.Buffer
 	// COFF Header (AMD64)
-	_ = binary.Write(&out, binary.LittleEndian, uint16(0x8664)) // Machine: IMAGE_FILE_MACHINE_AMD64
-	_ = binary.Write(&out, binary.LittleEndian, uint16(1))      // NumberOfSections
-	_ = binary.Write(&out, binary.LittleEndian, uint32(0))      // TimeDateStamp
-	_ = binary.Write(&out, binary.LittleEndian, symPtr)         // PointerToSymbolTable
-	_ = binary.Write(&out, binary.LittleEndian, uint32(1))      // NumberOfSymbols
-	_ = binary.Write(&out, binary.LittleEndian, uint16(0))      // SizeOfOptionalHeader
-	_ = binary.Write(&out, binary.LittleEndian, uint16(0))      // Characteristics
+	_ = binary.Write(&out, binary.LittleEndian, machine)   // Machine: AMD64 or ARM64
+	_ = binary.Write(&out, binary.LittleEndian, uint16(1)) // NumberOfSections
+	_ = binary.Write(&out, binary.LittleEndian, uint32(0)) // TimeDateStamp
+	_ = binary.Write(&out, binary.LittleEndian, symPtr)    // PointerToSymbolTable
+	_ = binary.Write(&out, binary.LittleEndian, uint32(1)) // NumberOfSymbols
+	_ = binary.Write(&out, binary.LittleEndian, uint16(0)) // SizeOfOptionalHeader
+	_ = binary.Write(&out, binary.LittleEndian, uint16(0)) // Characteristics
 
 	// Section Header (.rsrc)
 	out.Write([]byte{'.', 'r', 's', 'r', 'c', 0, 0, 0})
@@ -389,11 +415,11 @@ func writeRsrcSyso(outPath string, manifestXML string) error {
 	// Section Raw Data
 	out.Write(rsrcBytes)
 
-	// COFF Relocations (IMAGE_REL_AMD64_ADDR32NB = 3)
+	// COFF Relocations (ADDR32NB: 3 on AMD64, 2 on ARM64)
 	for _, off := range relocOffsets {
 		_ = binary.Write(&out, binary.LittleEndian, off)       // VirtualAddress
 		_ = binary.Write(&out, binary.LittleEndian, uint32(0)) // SymbolTableIndex (.rsrc)
-		_ = binary.Write(&out, binary.LittleEndian, uint16(3)) // Type: ADDR32NB
+		_ = binary.Write(&out, binary.LittleEndian, relocType) // Type: ADDR32NB for this machine
 	}
 
 	// COFF Symbol Table: ".rsrc"

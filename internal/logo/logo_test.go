@@ -68,3 +68,25 @@ func TestWriteRsrcSysoValidCOFF(t *testing.T) {
 		t.Fatalf("expected requireAdministrator manifest inside installer .rsrc")
 	}
 }
+
+func TestRsrcSysoPerArchitecture(t *testing.T) {
+	for arch, machine := range map[string]uint16{"amd64": 0x8664, "arm64": 0xAA64} {
+		out := filepath.Join(t.TempDir(), arch+".syso")
+		if err := WriteRsrcSysoArch(out, arch); err != nil {
+			t.Fatalf("%s: %v", arch, err)
+		}
+		b, err := os.ReadFile(out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := binary.LittleEndian.Uint16(b[0:2]); got != machine {
+			t.Fatalf("%s: COFF machine 0x%x, want 0x%x", arch, got, machine)
+		}
+		if !bytes.Contains(b, []byte(`processorArchitecture="`+arch+`"`)) {
+			t.Fatalf("%s: manifest lacks processorArchitecture=%q", arch, arch)
+		}
+	}
+	if err := WriteRsrcSysoArch(filepath.Join(t.TempDir(), "x.syso"), "386"); err == nil {
+		t.Fatal("expected an error for an unsupported architecture")
+	}
+}
