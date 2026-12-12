@@ -31,6 +31,21 @@ Most PCs have more than one way online (a wired connection, Wi-Fi, a phone hotsp
 
 ## Download and install
 
+### Option 1: winget (recommended)
+
+Install with Windows' built-in package manager. It picks the right version for your PC (Intel/AMD or ARM64) and avoids the browser download warning:
+
+```powershell
+winget install jaisinghdeol17.NetCombine
+```
+
+Update later with `winget upgrade jaisinghdeol17.NetCombine`, and remove with `winget uninstall jaisinghdeol17.NetCombine`.
+
+> [!NOTE]
+> NetCombine has been submitted to the winget catalog. Until Microsoft approves it, use Option 2.
+
+### Option 2: download the installer
+
 1. Download the installer for your PC from the [latest release](https://github.com/jaisinghdeol17/Net-Combine/releases/latest):
 
    | Your PC | Installer | Portable (no install) |

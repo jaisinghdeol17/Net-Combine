@@ -22,6 +22,10 @@ import (
 const (
 	AppName    = "NetCombine"
 	AppVersion = "1.0.0"
+	// AppPublisher is shown as the publisher in Apps & Features (and matched by winget).
+	AppPublisher = "jaisinghdeol17"
+	// AppURL is the project home page shown in Apps & Features.
+	AppURL = "https://github.com/jaisinghdeol17/Net-Combine"
 )
 
 // Options configures application installation.
@@ -83,7 +87,7 @@ func Install(opts Options) error {
 	}
 	publisher := strings.TrimSpace(opts.Publisher)
 	if publisher == "" {
-		publisher = appName
+		publisher = AppPublisher
 	}
 	desc := strings.TrimSpace(opts.Description)
 	if desc == "" {
@@ -352,6 +356,9 @@ func writeUninstallRegistryFor(appName, publisher, installDir, exePath, uninstal
 	_ = k.SetStringValue("DisplayName", appName)
 	_ = k.SetStringValue("DisplayVersion", AppVersion)
 	_ = k.SetStringValue("Publisher", publisher)
+	_ = k.SetStringValue("URLInfoAbout", AppURL)
+	_ = k.SetStringValue("HelpLink", AppURL+"/issues")
+	_ = k.SetStringValue("URLUpdateInfo", AppURL+"/releases")
 	_ = k.SetStringValue("DisplayIcon", exePath+",0")
 	_ = k.SetStringValue("InstallLocation", installDir)
 	_ = k.SetStringValue("UninstallString", fmt.Sprintf(`"%s" --uninstall`, uninstallExePath))

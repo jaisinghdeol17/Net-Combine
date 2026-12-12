@@ -54,7 +54,10 @@ go test -tags uipreview -run TestRenderPreviews ./internal/ui -args -out=preview
 Maintainers bump `AppVersion` in `internal/installer/install.go` and the manifest version in
 `internal/logo/logo.go`, update `CHANGELOG.md`, run `build.ps1`, tag `vX.Y.Z`, and attach
 `NetCombine-Setup.exe`, `NetCombine.exe`, `NetCombine-Setup-arm64.exe` and `NetCombine-arm64.exe` with
-their SHA-256 checksums to a GitHub release.
+their SHA-256 checksums to a GitHub release. Then copy `packaging/winget/manifests/.../<old version>` to the new
+version, update `PackageVersion`, the installer URLs and SHA-256 hashes, check it with
+`winget validate --manifest <folder>`, and submit it to
+[microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs).
 
 ## Code of conduct
 
