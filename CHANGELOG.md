@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-12
+
 ### Added
 - Automatic updates: every time NetCombine opens it checks GitHub for a newer release. A
   newer version is required: it is downloaded, checked against the SHA-256 GitHub publishes,
@@ -58,5 +60,6 @@ First public release.
 - Reconnects from a reused Windows source port to the same server could hang for up to 60 seconds
   because the engine's TCP stack held the old connection in TIME_WAIT.
 
-[Unreleased]: https://github.com/jaisinghdeol17/Net-Combine/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/jaisinghdeol17/Net-Combine/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/jaisinghdeol17/Net-Combine/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/jaisinghdeol17/Net-Combine/releases/tag/v1.0.0
