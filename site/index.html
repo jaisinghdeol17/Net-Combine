@@ -14,16 +14,19 @@
   <meta property="og:url" content="https://jaisinghdeol17.github.io/Net-Combine/">
   <meta property="og:image" content="https://jaisinghdeol17.github.io/Net-Combine/images/dashboard.png">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="style.css?v=3">
-  <script src="app.js?v=3" defer></script>
+  <script>document.documentElement.classList.add("js")</script>
+  <link rel="stylesheet" href="style.css?v=4">
+  <script src="app.js?v=4" defer></script>
+  <script src="fx.js?v=4" defer></script>
 </head>
 <body>
   <header class="nav">
     <div class="wrap nav-inner">
       <a class="brand" href="#top"><img src="images/logo.png" alt="" width="28" height="28">NetCombine</a>
       <nav class="nav-links" aria-label="Main">
-        <a href="#features">Features</a>
+        <a href="#demo">Demo</a>
         <a href="#how">How it works</a>
+        <a href="#features">Features</a>
         <a href="#faq">FAQ</a>
         <a href="https://github.com/jaisinghdeol17/Net-Combine" class="gh">GitHub</a>
         <a href="#download" class="btn btn-sm btn-primary">Download</a>
@@ -33,6 +36,15 @@
 
   <main id="top">
     <section class="hero">
+      <svg class="streams" viewBox="0 0 1440 640" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="gOut" x1="0" x2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset=".5" stop-color="#a78bfa"/><stop offset="1" stop-color="#22c55e"/></linearGradient>
+        </defs>
+        <path class="s s1" d="M-40 120 C 360 120, 520 330, 720 330"/>
+        <path class="s s2" d="M-40 330 C 300 330, 480 330, 720 330"/>
+        <path class="s s3" d="M-40 560 C 360 560, 520 330, 720 330"/>
+        <path class="s s4" d="M720 330 C 980 330, 1180 330, 1480 330"/>
+      </svg>
       <div class="wrap">
         <p class="eyebrow"><span class="dot"></span>Free &amp; open source · Windows 10 &amp; 11</p>
         <h1>Every internet connection.<br><span class="grad">One faster PC.</span></h1>
@@ -45,9 +57,18 @@
           <a class="btn btn-ghost btn-lg" href="https://github.com/jaisinghdeol17/Net-Combine">View on GitHub</a>
         </div>
         <p class="meta"><span id="version">Latest version</span> · <span id="arch-note">64-bit Windows 10 &amp; 11 · x64 and ARM64</span> · <a href="#download">Other downloads</a></p>
-        <div class="shot">
+        <div class="shot-stage"><div class="shot" id="hero-shot">
           <img src="images/dashboard.png" alt="NetCombine dashboard combining Ethernet and Wi-Fi at 300 Mbps" width="1620" height="873">
-        </div>
+        </div></div>
+      </div>
+    </section>
+
+    <section class="stats reveal">
+      <div class="wrap stats-inner">
+        <div><strong data-count="3" data-suffix="+">0</strong><span>connections at once</span></div>
+        <div><strong data-count="0">0</strong><span>VPN or relay servers</span></div>
+        <div><strong data-count="1" data-prefix="&lt;" data-suffix="%">0</strong><span>CPU when idle</span></div>
+        <div><strong data-count="3.9" data-suffix=" Gbit/s" data-dec="1">0</strong><span>engine throughput</span></div>
       </div>
     </section>
 
@@ -65,32 +86,131 @@
       </div>
     </section>
 
+    <section id="demo" class="section demo">
+      <div class="wrap">
+        <p class="kicker reveal">Interactive demo</p>
+        <h2 class="reveal">See the difference</h2>
+        <p class="sub reveal">Set up the connections you have and race a download: one connection (what Windows does on its own) against NetCombine using all of them.</p>
+
+        <div class="demo-grid reveal">
+          <div class="panel controls">
+            <div class="presets" role="group" aria-label="Examples">
+              <button type="button" class="chip" data-preset="wifi-phone">Wi-Fi + phone</button>
+              <button type="button" class="chip" data-preset="eth-wifi">Ethernet + Wi-Fi</button>
+              <button type="button" class="chip" data-preset="all">All three</button>
+            </div>
+            <div class="link-row" data-link="eth">
+              <label class="switch"><input type="checkbox" checked><span></span></label>
+              <div class="lname"><b>Ethernet</b><small>wired broadband</small></div>
+              <input type="range" min="5" max="1000" step="5" value="100" aria-label="Ethernet speed in Mbps">
+              <output>100 Mbps</output>
+            </div>
+            <div class="link-row" data-link="wifi">
+              <label class="switch"><input type="checkbox" checked><span></span></label>
+              <div class="lname"><b>Wi-Fi</b><small>router or hotspot</small></div>
+              <input type="range" min="5" max="1000" step="5" value="80" aria-label="Wi-Fi speed in Mbps">
+              <output>80 Mbps</output>
+            </div>
+            <div class="link-row" data-link="phone">
+              <label class="switch"><input type="checkbox" checked><span></span></label>
+              <div class="lname"><b>Phone</b><small>USB tethering / 4G / 5G</small></div>
+              <input type="range" min="5" max="1000" step="5" value="60" aria-label="Phone speed in Mbps">
+              <output>60 Mbps</output>
+            </div>
+            <div class="total">
+              <div><span>One connection</span><strong id="d-single">100 Mbps</strong></div>
+              <div class="arrow" aria-hidden="true">→</div>
+              <div><span>NetCombine</span><strong id="d-combined" class="grad">240 Mbps</strong></div>
+              <div class="mult" id="d-mult">2.4×</div>
+            </div>
+          </div>
+
+          <div class="panel flow">
+            <svg id="flow-svg" viewBox="0 0 560 300" role="img" aria-label="Traffic from each connection flowing through NetCombine into your PC">
+              <defs>
+                <linearGradient id="gHub" x1="0" x2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset=".55" stop-color="#a78bfa"/><stop offset="1" stop-color="#22c55e"/></linearGradient>
+                <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>
+              </defs>
+              <path id="p-eth" class="wire" d="M70 60 C 180 60, 200 150, 280 150"/>
+              <path id="p-wifi" class="wire" d="M70 150 C 160 150, 200 150, 280 150"/>
+              <path id="p-phone" class="wire" d="M70 240 C 180 240, 200 150, 280 150"/>
+              <path id="p-out" class="wire out" d="M280 150 L 490 150"/>
+              <g id="packets"></g>
+              <g class="node n-eth"><circle cx="50" cy="60" r="22"/><text x="50" y="65">ETH</text></g>
+              <g class="node n-wifi"><circle cx="50" cy="150" r="22"/><text x="50" y="155">WI-FI</text></g>
+              <g class="node n-phone"><circle cx="50" cy="240" r="22"/><text x="50" y="245">4G/5G</text></g>
+              <g class="hub"><circle cx="280" cy="150" r="34" class="hub-glow" filter="url(#glow)"/><circle cx="280" cy="150" r="30"/><image href="images/logo.png" x="258" y="128" width="44" height="44"/></g>
+              <g class="pc"><rect x="470" y="118" width="70" height="48" rx="6"/><rect x="495" y="168" width="20" height="8"/><rect x="484" y="176" width="42" height="4" rx="2"/><text x="505" y="146">YOUR PC</text></g>
+            </svg>
+          </div>
+        </div>
+
+        <div class="panel race reveal">
+          <div class="race-head">
+            <div>
+              <h3>Download race</h3>
+              <p>Many connections at once, like Steam, game launchers and download managers.</p>
+            </div>
+            <div class="race-ctl">
+              <select id="race-size" aria-label="File to download">
+                <option value="4">4 GB movie</option>
+                <option value="25" selected>25 GB game update</option>
+                <option value="100">100 GB game</option>
+              </select>
+              <button type="button" class="btn btn-primary" id="race-go">▶ Start race</button>
+            </div>
+          </div>
+          <div class="lane">
+            <div class="lane-label"><span>One connection</span><b id="r-single-t">—</b></div>
+            <div class="bar"><i id="r-single"></i></div>
+          </div>
+          <div class="lane">
+            <div class="lane-label"><span>NetCombine</span><b id="r-comb-t">—</b></div>
+            <div class="bar comb"><i id="r-comb"></i></div>
+          </div>
+          <p class="fineprint">Illustration based on the speeds you set, with time sped up. NetCombine sends each new connection over one of your links, so apps that open several connections at once get close to the combined speed; a single connection still runs at the speed of the link it uses.</p>
+        </div>
+      </div>
+    </section>
+
     <section id="features" class="section">
       <div class="wrap">
-        <h2>Built to make every link count</h2>
+        <p class="kicker reveal">Features</p>
+        <h2 class="reveal">Built to make every link count</h2>
         <div class="grid">
-          <article class="card"><div class="ico ico-blue">⇉</div><h3>Combine everything</h3><p>Ethernet, Wi-Fi, USB tethering and phone hotspots, all working together at the same time.</p></article>
-          <article class="card"><div class="ico ico-green">⚖</div><h3>Smart balancing</h3><p><strong>Auto</strong> mode weighs each link by measured speed and latency. <strong>Equal</strong> mode splits connections evenly.</p></article>
-          <article class="card"><div class="ico ico-violet">↻</div><h3>Instant failover</h3><p>Switch a link off or lose it, and its connections move to the others without restarting anything.</p></article>
-          <article class="card"><div class="ico ico-blue">▤</div><h3>Live dashboard</h3><p>Per-link speed, traffic share and connections, plus the apps using the most bandwidth.</p></article>
-          <article class="card"><div class="ico ico-green">⚡</div><h3>Native and light</h3><p>One small native app for Intel, AMD and ARM64. Under 1% CPU when idle, about 3.9 Gbit/s engine throughput.</p></article>
-          <article class="card"><div class="ico ico-violet">🔒</div><h3>Private by design</h3><p>No relay or VPN servers, no account, no tracking. Each connection goes straight from your own adapter to the internet.</p></article>
+          <article class="card reveal"><div class="ico ico-blue">⇉</div><h3>Combine everything</h3><p>Ethernet, Wi-Fi, USB tethering and phone hotspots, all working together at the same time.</p></article>
+          <article class="card reveal"><div class="ico ico-green">⚖</div><h3>Smart balancing</h3><p><strong>Auto</strong> mode weighs each link by measured speed and latency. <strong>Equal</strong> mode splits connections evenly.</p></article>
+          <article class="card reveal"><div class="ico ico-violet">↻</div><h3>Instant failover</h3><p>Switch a link off or lose it, and its connections move to the others without restarting anything.</p></article>
+          <article class="card reveal"><div class="ico ico-blue">▤</div><h3>Live dashboard</h3><p>Per-link speed, traffic share and connections, plus the apps using the most bandwidth.</p></article>
+          <article class="card reveal"><div class="ico ico-green">⚡</div><h3>Native and light</h3><p>One small native app for Intel, AMD and ARM64. Under 1% CPU when idle, about 3.9 Gbit/s engine throughput.</p></article>
+          <article class="card reveal"><div class="ico ico-violet">🔒</div><h3>Private by design</h3><p>No relay or VPN servers, no account, no tracking. Each connection goes straight from your own adapter to the internet.</p></article>
         </div>
       </div>
     </section>
 
     <section id="how" class="section alt">
-      <div class="wrap how">
-        <div>
-          <h2>How it works</h2>
-          <ol class="steps">
-            <li><span>1</span><div><h3>Connect two or more networks</h3><p>For example your home Wi-Fi plus a USB-tethered phone, or Ethernet plus Wi-Fi.</p></div></li>
-            <li><span>2</span><div><h3>Press GO</h3><p>NetCombine checks that each link really reaches the internet, then adds a virtual network adapter that Windows sends its traffic through.</p></div></li>
-            <li><span>3</span><div><h3>Traffic is shared out</h3><p>Every new connection is opened on the best link at that moment. Press Stop and Windows goes straight back to normal.</p></div></li>
-          </ol>
-          <p class="note">Balancing is per connection: browsers, Steam, game launchers and download managers, which open many connections at once, benefit the most. <a href="https://github.com/jaisinghdeol17/Net-Combine/blob/main/docs/ARCHITECTURE.md">Technical details →</a></p>
+      <div class="wrap">
+        <p class="kicker reveal">Under the hood</p>
+        <h2 class="reveal">How it works</h2>
+        <div class="pipeline reveal" aria-hidden="true">
+          <div class="pnode"><div class="picon">▦</div><b>Your apps</b><small>browser, Steam, launchers</small></div>
+          <div class="pwire"><i></i></div>
+          <div class="pnode hubnode"><img src="images/logo.png" alt="" width="40" height="40"><b>NetCombine</b><small>virtual adapter picks the best link for each new connection</small></div>
+          <div class="pwire split"><i></i><i></i><i></i></div>
+          <div class="pnode stack"><span class="ln eth">Ethernet</span><span class="ln wifi">Wi-Fi</span><span class="ln phone">Phone</span></div>
+          <div class="pwire"><i></i></div>
+          <div class="pnode"><div class="picon">◍</div><b>Internet</b><small>directly, no relay server</small></div>
         </div>
-        <img class="how-shot" src="images/ready.png" alt="NetCombine ready screen with the GO button" width="1620" height="873" loading="lazy">
+        <ol class="steps steps-row">
+          <li class="reveal"><span>1</span><div><h3>Connect two or more networks</h3><p>For example home Wi-Fi plus a USB-tethered phone, or Ethernet plus Wi-Fi.</p></div></li>
+          <li class="reveal"><span>2</span><div><h3>Press GO</h3><p>NetCombine checks that every link really reaches the internet, then adds a virtual network adapter that Windows sends its traffic through.</p></div></li>
+          <li class="reveal"><span>3</span><div><h3>Traffic is shared out</h3><p>Each new connection is opened on the best link at that moment. Press Stop and Windows goes straight back to normal.</p></div></li>
+        </ol>
+        <div class="how-shots reveal">
+          <img src="images/ready.png" alt="NetCombine ready screen with the GO button" width="1620" height="873" loading="lazy">
+          <img src="images/dashboard.png" alt="NetCombine dashboard while combining" width="1620" height="873" loading="lazy">
+        </div>
+        <p class="note center reveal"><a href="https://github.com/jaisinghdeol17/Net-Combine/blob/main/docs/ARCHITECTURE.md">Technical details →</a></p>
       </div>
     </section>
 
@@ -99,12 +219,12 @@
         <h2>Download</h2>
         <p class="sub">Free for 64-bit Windows 10 and 11 (x64 or ARM64; 32-bit Windows isn't supported). Everything NetCombine needs is included, with nothing else to install.</p>
         <div class="dl-grid">
-          <article class="dl-card" id="card-x64">
+          <article class="dl-card reveal" id="card-x64">
             <h3>Windows x64 <span class="tag">Intel or AMD · most PCs</span></h3>
             <a class="btn btn-primary" href="https://github.com/jaisinghdeol17/Net-Combine/releases/latest/download/NetCombine-Setup.exe">Installer (.exe)</a>
             <a class="btn btn-ghost" href="https://github.com/jaisinghdeol17/Net-Combine/releases/latest/download/NetCombine.exe">Portable app</a>
           </article>
-          <article class="dl-card" id="card-arm64">
+          <article class="dl-card reveal" id="card-arm64">
             <h3>Windows ARM64 <span class="tag">e.g. Snapdragon</span></h3>
             <a class="btn btn-primary" href="https://github.com/jaisinghdeol17/Net-Combine/releases/latest/download/NetCombine-Setup-arm64.exe">Installer (.exe)</a>
             <a class="btn btn-ghost" href="https://github.com/jaisinghdeol17/Net-Combine/releases/latest/download/NetCombine-arm64.exe">Portable app</a>
