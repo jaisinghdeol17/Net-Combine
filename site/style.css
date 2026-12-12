@@ -70,6 +70,11 @@ p { margin: 0 0 1em; }
 .lead em { color: var(--text); font-style: normal; font-weight: 600; }
 .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
 .meta { color: var(--muted); font-size: 0.9rem; margin-top: 16px; }
+.meta .warn { color: #f59e0b; }
+.btn-disabled { background: #3f3f46; color: #d4d4d8; }
+.btn-disabled:hover { background: #3f3f46; transform: none; }
+.unsupported { max-width: 760px; margin: 0 auto 24px; padding: 14px 18px; border-radius: 12px; border: 1px solid rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.08); color: var(--muted); }
+.unsupported strong { color: #f59e0b; }
 .shot { margin-top: 48px; border-radius: var(--radius); border: 1px solid var(--border); overflow: hidden; box-shadow: 0 30px 80px -20px rgba(56, 189, 248, 0.25), 0 20px 50px rgba(0, 0, 0, 0.6); }
 
 /* winget */

@@ -100,6 +100,8 @@ type App struct {
 	quitRequested atomic.Bool
 	balloonShown  atomic.Bool
 
+	upd updateState // mandatory update on launch (update.go)
+
 	mu      sync.Mutex
 	uiError string
 	status  model.EngineStatus
@@ -149,6 +151,9 @@ func RunWithInstance(eng *engine.Engine, inst *netwin.SingleInstance) error {
 	if inst != nil {
 		inst.WatchWake(a.showFromTray)
 	}
+
+	// Every launch checks GitHub for a newer release and installs it before the app can be used.
+	a.startUpdateCheck()
 
 	stopTick := make(chan struct{})
 	defer close(stopTick)
@@ -284,6 +289,9 @@ func (a *App) toggleCombine() {
 	if st.Starting || (!st.Running && (!st.Elevated || st.ActiveInterfaces == 0)) {
 		return
 	}
+	if !st.Running && a.updateBlocking() {
+		return // a required update must be installed first
+	}
 	a.setUIError("")
 	running := st.Running
 	a.mu.Lock()
@@ -382,6 +390,9 @@ func (a *App) layout(gtx layout.Context) layout.Dimensions {
 			return a.layoutTopChrome(gtx, st)
 		}),
 		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+			if a.updateBlocking() {
+				return a.layoutUpdateScreen(gtx)
+			}
 			if fade < 0.999 {
 				defer paint.PushOpacity(gtx.Ops, float32(fade)).Pop()
 				defer op.Offset(image.Pt(0, int(float64(gtx.Dp(10))*(1-fade)))).Push(gtx.Ops).Pop()

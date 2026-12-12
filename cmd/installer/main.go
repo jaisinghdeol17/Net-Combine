@@ -17,8 +17,27 @@ import (
 func main() {
 	uninstallMode := flag.Bool("uninstall", false, "Uninstall NetCombine cleanly")
 	quiet := flag.Bool("quiet", false, "Run silently without GUI")
+	update := flag.Bool("update", false, "Silent in-place update started by NetCombine: keeps the existing shortcuts and starts NetCombine afterwards")
 	dir := flag.String("dir", installer.DefaultInstallDir(), "Target installation folder")
 	flag.Parse()
+
+	if *update {
+		err := installer.Install(installer.Options{
+			InstallDir:            *dir,
+			CreateDesktopShortcut: installer.HasDesktopShortcut(),
+			CreateStartMenu:       true,
+			PayloadGzip:           netCombinePayloadGzip,
+		})
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Update error: %v\n", err)
+		}
+		// Start NetCombine either way: on failure the previous files are still in place.
+		_ = installer.LaunchInstalled(*dir)
+		if err != nil {
+			os.Exit(1)
+		}
+		return
+	}
 
 	if *quiet {
 		var err error

@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- Automatic updates: every time NetCombine opens it checks GitHub for a newer release. A
+  newer version is required: it is downloaded, checked against the SHA-256 GitHub publishes,
+  installed, and NetCombine restarts on it. If GitHub can't be reached, NetCombine opens
+  normally. Installed copies update through Setup (`--update`, keeps your shortcut
+  choices); the portable build replaces itself.
+
 ## [1.0.0] - 2026-12-12
 
 First public release.

@@ -14,8 +14,8 @@
   <meta property="og:url" content="https://jaisinghdeol17.github.io/Net-Combine/">
   <meta property="og:image" content="https://jaisinghdeol17.github.io/Net-Combine/images/dashboard.png">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="style.css">
-  <script src="app.js" defer></script>
+  <link rel="stylesheet" href="style.css?v=3">
+  <script src="app.js?v=3" defer></script>
 </head>
 <body>
   <header class="nav">
@@ -44,7 +44,7 @@
           </a>
           <a class="btn btn-ghost btn-lg" href="https://github.com/jaisinghdeol17/Net-Combine">View on GitHub</a>
         </div>
-        <p class="meta"><span id="version">Latest version</span> · <span id="arch-note">Windows x64 and ARM64</span> · <a href="#download">Other downloads</a></p>
+        <p class="meta"><span id="version">Latest version</span> · <span id="arch-note">64-bit Windows 10 &amp; 11 · x64 and ARM64</span> · <a href="#download">Other downloads</a></p>
         <div class="shot">
           <img src="images/dashboard.png" alt="NetCombine dashboard combining Ethernet and Wi-Fi at 300 Mbps" width="1620" height="873">
         </div>
@@ -110,6 +110,7 @@
             <a class="btn btn-ghost" href="https://github.com/jaisinghdeol17/Net-Combine/releases/latest/download/NetCombine-arm64.exe">Portable app</a>
           </article>
         </div>
+        <p class="unsupported" id="unsupported-32" hidden><strong>This PC runs 32-bit Windows, which NetCombine doesn't support.</strong> NetCombine needs 64-bit Windows 10 or 11. Most PCs sold in the last 10 years can run 64-bit Windows; check <em>Settings → System → About → System type</em>: "x64-based processor" means your PC can run 64-bit Windows.</p>
         <div class="tips">
           <p><strong>Which one do I need?</strong> Open <em>Settings → System → About</em> and check <em>System type</em>. "64-bit operating system, x64-based processor" means <strong>Windows x64</strong>; "ARM-based processor" means <strong>Windows ARM64</strong>. If you pick the wrong one, Setup tells you. 32-bit (x86) Windows isn't supported.</p>
           <p><strong>Seeing "Windows protected your PC"?</strong> NetCombine isn't code-signed yet, so Windows SmartScreen may warn about the download. Click <em>More info → Run anyway</em>, or install with winget above. You can verify every file with the SHA-256 checksums on the <a href="https://github.com/jaisinghdeol17/Net-Combine/releases/latest">release page</a>.</p>

@@ -734,6 +734,11 @@ func (e *Engine) Status() model.EngineStatus {
 	}
 }
 
+// Log records a message in the session log (and netcombine.log).
+func (e *Engine) Log(level, msg string) {
+	e.addLog(level, msg)
+}
+
 func (e *Engine) addLog(level, msg string) {
 	now := time.Now()
 	e.logMu.Lock()

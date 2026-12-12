@@ -290,6 +290,17 @@ func startMenuFolderFor(appName string) string {
 	return filepath.Join(pd, "Microsoft", "Windows", "Start Menu", "Programs", appName)
 }
 
+// HasDesktopShortcut reports whether the NetCombine desktop shortcut exists, so an update
+// keeps the user's choice instead of re-creating a shortcut they deleted.
+func HasDesktopShortcut() bool {
+	d := desktopFolder()
+	if d == "" {
+		return false
+	}
+	_, err := os.Stat(filepath.Join(d, AppName+".lnk"))
+	return err == nil
+}
+
 func desktopFolder() string {
 	if pub := os.Getenv("PUBLIC"); pub != "" {
 		d := filepath.Join(pub, "Desktop")

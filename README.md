@@ -27,6 +27,7 @@ Most PCs have more than one way online (a wired connection, Wi-Fi, a phone hotsp
 - **Smart balancing.** *Auto* mode measures each link's speed and latency and sends more traffic to the faster one; *Equal* mode splits connections evenly.
 - **Instant failover.** Switch an adapter off and its connections move to the remaining links immediately; an unplugged or dead link is dropped within seconds.
 - **See where your bandwidth goes.** Live per-adapter throughput, traffic share, and the top apps using each link.
+- **Always up to date.** Every time it opens, NetCombine checks for a new version and installs it automatically, verified against the release's SHA-256 checksum.
 - **Lives in the tray.** Close the window and NetCombine keeps running in the system tray; start or stop combining from there.
 
 ## Download and install

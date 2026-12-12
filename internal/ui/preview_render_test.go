@@ -95,7 +95,7 @@ func TestRenderPreviews(t *testing.T) {
 	const scale = 1.5
 	size := image.Pt(int(1080*scale), int(582*scale))
 
-	for _, kind := range []string{"noadmin", "idle", "starting", "error", "running", "running-equal"} {
+	for _, kind := range []string{"noadmin", "idle", "starting", "error", "running", "running-equal", "update-checking", "update-downloading", "update-failed"} {
 		win, err := headless.NewWindow(size.X, size.Y)
 		if err != nil {
 			t.Fatalf("headless window: %v", err)
@@ -112,6 +112,14 @@ func TestRenderPreviews(t *testing.T) {
 		}
 		a.peakRxMbps, a.peakTxMbps = a.status.TotalRxMbps*1.18, a.status.TotalTxMbps*1.3
 		a.lastShowDash = a.status.Running
+		switch kind {
+		case "update-checking":
+			a.upd.phase = updChecking
+		case "update-downloading":
+			a.upd.phase, a.upd.version, a.upd.progress = updDownloading, "1.0.1", 0.62
+		case "update-failed":
+			a.upd.phase, a.upd.version, a.upd.err = updFailed, "1.0.1", "downloaded file failed its SHA-256 check"
+		}
 		start := time.Unix(1_700_000_000, 0)
 		a.animStart = start
 
