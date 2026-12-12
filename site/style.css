@@ -76,6 +76,7 @@ p { margin: 0 0 1em; }
 .winget { padding: 8px 0 24px; }
 .winget-inner { display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px 26px; }
 .winget-inner p { color: var(--muted); margin: 0; }
+.winget-inner .pending { font-size: 0.85rem; margin-top: 6px; color: #f59e0b; }
 .code { display: flex; align-items: center; gap: 8px; background: var(--inner); border: 1px solid var(--border); border-radius: 10px; padding: 6px 6px 6px 16px; }
 .code code { background: none; border: 0; padding: 0; color: var(--blue); font-size: 0.98rem; white-space: nowrap; }
 .copy { font: inherit; font-size: 0.85rem; font-weight: 600; color: var(--text); background: rgba(255, 255, 255, 0.06); border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
