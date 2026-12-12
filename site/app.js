@@ -1,5 +1,5 @@
 // NetCombine website: picks the right download for this PC, shows the latest version,
-// and copies the winget command. Works without JavaScript too (defaults to Intel/AMD).
+// and copies the winget command. Works without JavaScript too (defaults to Windows x64).
 (function () {
   "use strict";
   var REPO = "jaisinghdeol17/Net-Combine";
@@ -22,17 +22,17 @@
     if (!link || !label || !note) return;
     if (!isWindows) {
       label.textContent = "Download for Windows";
-      note.textContent = "Windows 10 & 11 · Intel/AMD and ARM64";
+      note.textContent = "Windows 10 & 11 · x64 and ARM64";
       return;
     }
     if (arch === "arm64") {
       link.href = DL + "NetCombine-Setup-arm64.exe";
-      label.textContent = "Download for Windows (ARM64)";
-      note.textContent = "Detected an ARM64 PC";
+      label.textContent = "Download for Windows ARM64";
+      note.textContent = "Detected Windows ARM64";
     } else {
       link.href = DL + "NetCombine-Setup.exe";
-      label.textContent = "Download for Windows";
-      note.textContent = arch === "x64" ? "Detected an Intel/AMD PC" : "For Intel/AMD PCs";
+      label.textContent = "Download for Windows x64";
+      note.textContent = arch === "x64" ? "Detected Windows x64 (Intel/AMD)" : "For Windows x64 (Intel/AMD)";
     }
     markRecommended(arch);
   }

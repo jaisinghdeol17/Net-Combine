@@ -50,10 +50,10 @@ Update later with `winget upgrade jaisinghdeol17.NetCombine`, and remove with `w
 
    | Your PC | Installer | Portable (no install) |
    | --- | --- | --- |
-   | Intel or AMD processor (most PCs) | **`NetCombine-Setup.exe`** | `NetCombine.exe` |
-   | ARM64 processor (e.g. Snapdragon) | **`NetCombine-Setup-arm64.exe`** | `NetCombine-arm64.exe` |
+   | Windows x64: Intel or AMD processor (most PCs) | **`NetCombine-Setup.exe`** | `NetCombine.exe` |
+   | Windows ARM64: ARM processor (e.g. Snapdragon) | **`NetCombine-Setup-arm64.exe`** | `NetCombine-arm64.exe` |
 
-   Not sure? Open **Settings → System → About** and look at *System type*: "x64-based processor" means Intel/AMD, "ARM-based processor" means ARM64. If you pick the wrong one, Setup tells you which one to get.
+   Not sure? Open **Settings → System → About** and look at *System type*: "x64-based processor" means Windows x64, "ARM-based processor" means Windows ARM64. If you pick the wrong one, Setup tells you which one to get. 32-bit (x86) Windows isn't supported.
 2. Run it and approve the Windows administrator (UAC) prompt.
 3. Connect at least two networks, for example Ethernet plus Wi-Fi or a USB-tethered phone.
 4. Press **GO**.
