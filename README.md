@@ -28,7 +28,7 @@ Most PCs have more than one way online (a wired connection, Wi-Fi, a phone hotsp
 - **Instant failover.** Switch an adapter off and its connections move to the remaining links immediately; an unplugged or dead link is dropped within seconds.
 - **See where your bandwidth goes.** Live per-adapter throughput, traffic share, and the top apps using each link.
 - **Always up to date.** Every time it opens, NetCombine checks for a new version and installs it automatically, verified against the release's SHA-256 checksum.
-- **Lives in the tray.** Close the window and NetCombine keeps running in the system tray; start or stop combining from there.
+- **Lives in the tray.** Close the window and NetCombine keeps running in the system tray; start or stop combining from there. Turn on **Start with Windows** in the tray menu to have it ready every time you sign in.
 
 ## Download and install
 
@@ -77,7 +77,7 @@ Nothing else needs to be installed: no .NET, Visual C++ runtime or drivers to do
 - **GO / Stop Combining**: starts or stops combining. NetCombine first checks that every enabled link actually reaches the internet.
 - **Adapter switches**: include or exclude a connection at any time. Changes apply instantly, with no restart.
 - **Equal / Auto**: choose how traffic is shared (see below).
-- **Close (×)**: hides the window to the tray. Use the tray menu to reopen, toggle combining, or exit.
+- **Close (×)**: hides the window to the tray. Use the tray menu to reopen, toggle combining, turn **Start with Windows** on or off, or exit.
 
 **Auto** (default) weighs each link by its measured speed and latency, so a 300 Mbps fiber line gets more connections than a 50 Mbps hotspot.
 **Equal** spreads new connections evenly across all healthy links.

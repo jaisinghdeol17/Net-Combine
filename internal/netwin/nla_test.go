@@ -14,6 +14,8 @@ func TestIsNetCombineProfileName(t *testing.T) {
 		{"NetCombine 9", true, true},
 		{"NetCombine 12", true, true},
 		{"NetCombine ", true, false},
+		{"NetCombine Legacy", true, true},
+		{"netcombine legacy ", true, true},
 		{"NetCombine Pro", false, false},
 		{"Samsung s25", false, false},
 		{"Wi-Fi", false, false},

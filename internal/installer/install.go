@@ -12,7 +12,9 @@ import (
 	"syscall"
 	"time"
 
+	"netcombine/internal/autostart"
 	"netcombine/internal/netwin"
+	"netcombine/internal/version"
 	"netcombine/internal/wintun"
 
 	"golang.org/x/sys/windows"
@@ -21,7 +23,7 @@ import (
 
 const (
 	AppName    = "NetCombine"
-	AppVersion = "1.0.0"
+	AppVersion = version.Version
 	// AppPublisher is shown as the publisher in Apps & Features (and matched by winget).
 	AppPublisher = "jaisinghdeol17"
 	// AppURL is the project home page shown in Apps & Features.
@@ -216,6 +218,7 @@ func Uninstall(opts UninstallOptions) error {
 	report(0.15, "Stopping running "+appName+" processes...")
 	if !opts.SkipSystemIntegration {
 		stopRunningProcess(exeName)
+		_ = autostart.Disable() // remove the "Start with Windows" sign-in task
 		netwin.CleanupStaleTunnelRoutes()
 		netwin.CleanupStaleTunnelNLAProfiles()
 	}

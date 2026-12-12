@@ -97,6 +97,11 @@ func (a *App) runUpdate(rel *updater.Release, exe string) {
 	fail := func(err error) {
 		a.logUpdate("error", "Update to "+rel.Version+" failed: "+err.Error())
 		a.setUpdate(func(u *updateState) { u.phase, u.err = updFailed, err.Error() })
+		// The app can't be used until the update is installed, so make sure the user sees why
+		// (NetCombine may have been started hidden in the tray).
+		if a.hidden.Load() {
+			a.showFromTray()
+		}
 	}
 
 	var lastDraw time.Time

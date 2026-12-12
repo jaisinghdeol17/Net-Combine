@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -65,6 +66,13 @@ func OpenOrCreatePersistentTunnel(mtu int) (*PersistentTunnel, error) {
 	if err != nil {
 		_ = adapter.Close()
 		return nil, fmt.Errorf("Locate Wintun adapter failed: %w", err)
+	}
+	// If Windows named the adapter "NetCombine 2" (an old adapter still held the name),
+	// give it its proper name back.
+	if ifName != "" && !strings.EqualFold(ifName, TunnelAdapterName) {
+		if runHidden("netsh", "interface", "set", "interface", "name="+ifName, "newname="+TunnelAdapterName) == nil {
+			ifName = TunnelAdapterName
+		}
 	}
 	return &PersistentTunnel{
 		adapter: adapter,

@@ -36,7 +36,7 @@ func TestRenderAndEncodeIconDIB(t *testing.T) {
 
 func TestWriteRsrcSysoValidCOFF(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "test.syso")
-	if err := WriteRsrcSyso(out); err != nil {
+	if err := WriteRsrcSyso(out, "1.2.3"); err != nil {
 		t.Fatalf("WriteRsrcSyso failed: %v", err)
 	}
 	b, err := os.ReadFile(out)
@@ -57,7 +57,7 @@ func TestWriteRsrcSysoValidCOFF(t *testing.T) {
 	}
 
 	instOut := filepath.Join(t.TempDir(), "installer.syso")
-	if err := WriteInstallerRsrcSyso(instOut); err != nil {
+	if err := WriteInstallerRsrcSyso(instOut, "1.2.3"); err != nil {
 		t.Fatalf("WriteInstallerRsrcSyso failed: %v", err)
 	}
 	ib, err := os.ReadFile(instOut)
@@ -72,7 +72,7 @@ func TestWriteRsrcSysoValidCOFF(t *testing.T) {
 func TestRsrcSysoPerArchitecture(t *testing.T) {
 	for arch, machine := range map[string]uint16{"amd64": 0x8664, "arm64": 0xAA64} {
 		out := filepath.Join(t.TempDir(), arch+".syso")
-		if err := WriteRsrcSysoArch(out, arch); err != nil {
+		if err := WriteRsrcSysoArch(out, arch, "1.2.3"); err != nil {
 			t.Fatalf("%s: %v", arch, err)
 		}
 		b, err := os.ReadFile(out)
@@ -86,7 +86,7 @@ func TestRsrcSysoPerArchitecture(t *testing.T) {
 			t.Fatalf("%s: manifest lacks processorArchitecture=%q", arch, arch)
 		}
 	}
-	if err := WriteRsrcSysoArch(filepath.Join(t.TempDir(), "x.syso"), "386"); err == nil {
+	if err := WriteRsrcSysoArch(filepath.Join(t.TempDir(), "x.syso"), "386", "1.2.3"); err == nil {
 		t.Fatal("expected an error for an unsupported architecture")
 	}
 }

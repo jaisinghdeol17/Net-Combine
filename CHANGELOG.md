@@ -12,6 +12,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   installed, and NetCombine restarts on it. If GitHub can't be reached, NetCombine opens
   normally. Installed copies update through Setup (`--update`, keeps your shortcut
   choices); the portable build replaces itself.
+- **Start with Windows** option in the tray menu. NetCombine starts in the tray when you sign
+  in, with no UAC prompt (a Task Scheduler task with highest privileges). Uninstalling
+  removes it.
+- Version details (product name, version, publisher, copyright) on NetCombine.exe and
+  Setup, shown in the file's Properties, and the version next to the name in the app.
+- Crash details are saved to `%LOCALAPPDATA%\NetCombine\crash.log` for bug reports.
+
+### Fixed
+- Windows no longer names the network "NetCombine 2", "NetCombine 3"… each time you press GO.
+  NetCombine reuses one network profile and removes the numbered duplicates.
+- If NetCombine was closed abnormally while combining, its leftover routes are removed as
+  soon as it opens again, so normal internet keeps working.
 
 ## [1.0.0] - 2026-12-12
 

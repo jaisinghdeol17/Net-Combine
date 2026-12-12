@@ -41,6 +41,7 @@ const (
 	mfString    = 0x00000000
 	mfGrayed    = 0x00000001
 	mfSeparator = 0x00000800
+	mfChecked   = 0x00000008
 
 	tpmRightButton = 0x0002
 	tpmBottomAlign = 0x0020
@@ -49,9 +50,10 @@ const (
 
 	wsPopup = 0x80000000
 
-	trayCmdOpen   = 1001
-	trayCmdToggle = 1002
-	trayCmdExit   = 1003
+	trayCmdOpen      = 1001
+	trayCmdToggle    = 1002
+	trayCmdExit      = 1003
+	trayCmdAutoStart = 1004
 )
 
 var (
@@ -59,27 +61,27 @@ var (
 	shell32DLL  = windows.NewLazySystemDLL("shell32.dll")
 	kernel32DLL = windows.NewLazySystemDLL("kernel32.dll")
 
-	procRegisterClassExW     = user32DLL.NewProc("RegisterClassExW")
-	procCreateWindowExW      = user32DLL.NewProc("CreateWindowExW")
-	procDestroyWindow        = user32DLL.NewProc("DestroyWindow")
-	procDefWindowProcW       = user32DLL.NewProc("DefWindowProcW")
-	procGetMessageW          = user32DLL.NewProc("GetMessageW")
-	procTranslateMessage     = user32DLL.NewProc("TranslateMessage")
-	procDispatchMessageW     = user32DLL.NewProc("DispatchMessageW")
-	procPostMessageW         = user32DLL.NewProc("PostMessageW")
-	procPostQuitMessage      = user32DLL.NewProc("PostQuitMessage")
-	procRegisterWindowMsgW   = user32DLL.NewProc("RegisterWindowMessageW")
-	procCreatePopupMenu      = user32DLL.NewProc("CreatePopupMenu")
-	procAppendMenuW          = user32DLL.NewProc("AppendMenuW")
-	procSetMenuDefaultItem   = user32DLL.NewProc("SetMenuDefaultItem")
-	procTrackPopupMenu       = user32DLL.NewProc("TrackPopupMenu")
-	procDestroyMenu          = user32DLL.NewProc("DestroyMenu")
-	procGetCursorPos         = user32DLL.NewProc("GetCursorPos")
-	procSetForegroundWindow  = user32DLL.NewProc("SetForegroundWindow")
-	procShowWindow           = user32DLL.NewProc("ShowWindow")
-	procIsIconic             = user32DLL.NewProc("IsIconic")
-	procShellNotifyIconW     = shell32DLL.NewProc("Shell_NotifyIconW")
-	procGetModuleHandleW     = kernel32DLL.NewProc("GetModuleHandleW")
+	procRegisterClassExW    = user32DLL.NewProc("RegisterClassExW")
+	procCreateWindowExW     = user32DLL.NewProc("CreateWindowExW")
+	procDestroyWindow       = user32DLL.NewProc("DestroyWindow")
+	procDefWindowProcW      = user32DLL.NewProc("DefWindowProcW")
+	procGetMessageW         = user32DLL.NewProc("GetMessageW")
+	procTranslateMessage    = user32DLL.NewProc("TranslateMessage")
+	procDispatchMessageW    = user32DLL.NewProc("DispatchMessageW")
+	procPostMessageW        = user32DLL.NewProc("PostMessageW")
+	procPostQuitMessage     = user32DLL.NewProc("PostQuitMessage")
+	procRegisterWindowMsgW  = user32DLL.NewProc("RegisterWindowMessageW")
+	procCreatePopupMenu     = user32DLL.NewProc("CreatePopupMenu")
+	procAppendMenuW         = user32DLL.NewProc("AppendMenuW")
+	procSetMenuDefaultItem  = user32DLL.NewProc("SetMenuDefaultItem")
+	procTrackPopupMenu      = user32DLL.NewProc("TrackPopupMenu")
+	procDestroyMenu         = user32DLL.NewProc("DestroyMenu")
+	procGetCursorPos        = user32DLL.NewProc("GetCursorPos")
+	procSetForegroundWindow = user32DLL.NewProc("SetForegroundWindow")
+	procShowWindow          = user32DLL.NewProc("ShowWindow")
+	procIsIconic            = user32DLL.NewProc("IsIconic")
+	procShellNotifyIconW    = shell32DLL.NewProc("Shell_NotifyIconW")
+	procGetModuleHandleW    = kernel32DLL.NewProc("GetModuleHandleW")
 
 	trayClassOnce     sync.Once
 	trayClassErr      error
@@ -146,10 +148,12 @@ type trayStatusSnapshot struct {
 }
 
 type trayHooks struct {
-	onOpen          func()
-	onToggleCombine func()
-	onExit          func()
-	getStatus       func() trayStatusSnapshot
+	onOpen            func()
+	onToggleCombine   func()
+	onExit            func()
+	getStatus         func() trayStatusSnapshot
+	isAutoStart       func() bool
+	onToggleAutoStart func()
 }
 
 type trayController struct {
@@ -422,6 +426,14 @@ func (t *trayController) showContextMenu() {
 	appendMenuStr(mfSeparator, 0, "")
 	appendMenuStr(toggleFlags, trayCmdToggle, toggleLabel)
 	appendMenuStr(mfSeparator, 0, "")
+	if t.hooks.isAutoStart != nil {
+		flags := uintptr(mfString)
+		if t.hooks.isAutoStart() {
+			flags |= mfChecked
+		}
+		appendMenuStr(flags, trayCmdAutoStart, "Start with Windows")
+		appendMenuStr(mfSeparator, 0, "")
+	}
 	appendMenuStr(mfString, trayCmdExit, "Exit NetCombine")
 
 	var pt winPoint
@@ -447,6 +459,10 @@ func (t *trayController) showContextMenu() {
 	case trayCmdToggle:
 		if t.hooks.onToggleCombine != nil {
 			go t.hooks.onToggleCombine()
+		}
+	case trayCmdAutoStart:
+		if t.hooks.onToggleAutoStart != nil {
+			go t.hooks.onToggleAutoStart()
 		}
 	case trayCmdExit:
 		if t.hooks.onExit != nil {

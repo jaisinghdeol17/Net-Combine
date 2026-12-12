@@ -110,6 +110,9 @@ type Engine struct {
 	logMu   sync.Mutex
 	logs    []model.LogEntry
 	logFile *os.File
+
+	// launchCleanup tracks the route cleanup started when NetCombine opens; Start waits for it.
+	launchCleanup sync.WaitGroup
 }
 
 func openSessionLogFile() *os.File {
@@ -159,6 +162,17 @@ func New() *Engine {
 		e.wintunReady = true
 	} else {
 		e.addLog("warn", fmt.Sprintf("Wintun driver preload warning: %v", err))
+	}
+
+	if e.elevated {
+		// If NetCombine was closed abnormally (crash, power loss, killed) while combining,
+		// its split routes may still be present. Remove them right away rather than at the
+		// next GO, so normal internet works as soon as the app opens.
+		e.launchCleanup.Add(1)
+		go func() {
+			defer e.launchCleanup.Done()
+			netwin.CleanupStaleTunnelRoutes()
+		}()
 	}
 
 	e.RefreshAdapters()
@@ -221,6 +235,7 @@ func (e *Engine) Start() error {
 		e.setError(err.Error())
 		return err
 	}
+	e.launchCleanup.Wait()
 	if _, err := wintun.EnsureLoaded(); err != nil {
 		e.setError(fmt.Sprintf("Wintun load failed: %v", err))
 		return err
@@ -266,6 +281,10 @@ func (e *Engine) Start() error {
 	var err error
 	if reuseAdapter {
 		e.setPreflightStage("Enabling virtual adapter...")
+		// Windows numbers a reconnecting network "NetCombine 2, 3, ..." while an earlier
+		// "NetCombine" network profile still exists. Removing NetCombine's profiles before
+		// every connect lets Windows name it plain "NetCombine" each time.
+		netwin.CleanupStaleTunnelNLAProfiles()
 		dev, err = pt.StartSession()
 		if err != nil {
 			_ = pt.Close()
@@ -426,6 +445,8 @@ func (e *Engine) Stop() error {
 	if s != nil {
 		s.Close()
 	}
+	// Remove this session's network profile so the next connect isn't numbered.
+	netwin.CleanupStaleTunnelNLAProfiles()
 	netwin.SetHighProcessPriority(false)
 	if e.appTracker != nil {
 		e.appTracker.Reset()

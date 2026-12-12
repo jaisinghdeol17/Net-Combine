@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 
 	"netcombine/internal/logo"
+	"netcombine/internal/version"
 )
 
 func main() {
@@ -60,7 +61,7 @@ func main() {
 	_ = zw.Close()
 	_ = out.Close()
 
-	if err := logo.WriteInstallerRsrcSysoArch(sysoOut, arch); err != nil {
+	if err := logo.WriteInstallerRsrcSysoArch(sysoOut, arch, version.Version); err != nil {
 		fmt.Fprintf(os.Stderr, "write installer syso failed: %v\n", err)
 		os.Exit(1)
 	}

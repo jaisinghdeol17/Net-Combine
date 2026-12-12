@@ -19,11 +19,16 @@ const (
 	networkListManagedKey    = `SOFTWARE\Microsoft\Windows NT\CurrentVersion\NetworkList\Signatures\Managed`
 )
 
-// isNetCombineProfileName reports whether name matches "NetCombine" or an
-// auto-numbered Windows NLA suffix such as "NetCombine 2" .. "NetCombine 99".
+// legacyProfileName is what older profiles were renamed to so the live one could be
+// "NetCombine"; they are leftovers and are removed like numbered duplicates.
+const legacyProfileName = "NetCombine Legacy"
+
+// isNetCombineProfileName reports whether name matches "NetCombine", an
+// auto-numbered Windows NLA suffix such as "NetCombine 2" .. "NetCombine 99",
+// or a "NetCombine Legacy" leftover.
 func isNetCombineProfileName(name string) bool {
 	trimmed := strings.TrimSpace(name)
-	if strings.EqualFold(trimmed, TunnelAdapterName) {
+	if strings.EqualFold(trimmed, TunnelAdapterName) || strings.EqualFold(trimmed, legacyProfileName) {
 		return true
 	}
 	prefix := strings.ToLower(TunnelAdapterName) + " "
@@ -43,7 +48,8 @@ func isNetCombineProfileName(name string) bool {
 	return true
 }
 
-// isNumberedNetCombineName reports whether name is a numbered NLA duplicate like "NetCombine 9".
+// isNumberedNetCombineName reports whether name is a duplicate to remove: a numbered NLA
+// profile like "NetCombine 9", or a "NetCombine Legacy" leftover.
 func isNumberedNetCombineName(name string) bool {
 	trimmed := strings.TrimSpace(name)
 	return isNetCombineProfileName(trimmed) && !strings.EqualFold(trimmed, TunnelAdapterName)

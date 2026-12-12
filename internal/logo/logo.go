@@ -9,6 +9,9 @@ import (
 	"image/png"
 	"math"
 	"os"
+	"strconv"
+	"strings"
+	"unicode/utf16"
 )
 
 // Render draws the supersampled NetCombine brand logo at size x size pixels.
@@ -183,32 +186,67 @@ func EncodeIconDIB(img *image.NRGBA) []byte {
 	return buf.Bytes()
 }
 
-// WriteRsrcSyso generates a Windows AMD64 COFF .rsrc object file containing multi-resolution
-// application icon resources (16, 32, 48, 256) and a requireAdministrator UAC application
-// manifest, so Windows shows the UAC prompt (with NetCombine's logo) every time the app starts.
+// FileInfo is what Windows shows in a file's Properties → Details tab.
+type FileInfo struct {
+	Version          string // "1.2.3"
+	FileDescription  string // e.g. "NetCombine"
+	OriginalFilename string // e.g. "NetCombine.exe"
+	ProductName      string
+	CompanyName      string
+	Copyright        string
+}
+
+// AppFileInfo and SetupFileInfo describe NetCombine.exe and NetCombine Setup.
+func AppFileInfo(version string) FileInfo {
+	return FileInfo{version, "NetCombine", "NetCombine.exe", "NetCombine", "jaisinghdeol17", "Copyright (c) 2026 jaisinghdeol17"}
+}
+
+func SetupFileInfo(version string) FileInfo {
+	return FileInfo{version, "NetCombine Setup", "NetCombine-Setup.exe", "NetCombine", "jaisinghdeol17", "Copyright (c) 2026 jaisinghdeol17"}
+}
+
+// WriteRsrcSyso generates a Windows AMD64 COFF .rsrc object file with the app icon
+// (16, 32, 48, 256), a requireAdministrator UAC manifest and version information.
 // The Wintun adapter and route changes need Administrator rights, so the app always elevates.
-func WriteRsrcSyso(outPath string) error {
-	return WriteRsrcSysoArch(outPath, "amd64")
+func WriteRsrcSyso(outPath, version string) error {
+	return WriteRsrcSysoArch(outPath, "amd64", version)
 }
 
 // WriteRsrcSysoArch is WriteRsrcSyso for a specific GOARCH ("amd64" or "arm64").
-func WriteRsrcSysoArch(outPath, goarch string) error {
-	return writeRsrcSyso(outPath, adminManifest("NetCombine", "NetCombine", goarch), goarch)
+func WriteRsrcSysoArch(outPath, goarch, version string) error {
+	return writeRsrcSyso(outPath, adminManifest("NetCombine", "NetCombine", goarch, version), goarch, AppFileInfo(version))
 }
 
-// WriteInstallerRsrcSyso generates a Windows AMD64 COFF .rsrc object file containing both
-// multi-resolution icon resources and a requireAdministrator UAC application manifest.
-func WriteInstallerRsrcSyso(outPath string) error {
-	return WriteInstallerRsrcSysoArch(outPath, "amd64")
+// WriteInstallerRsrcSyso generates the same resources for NetCombine Setup.
+func WriteInstallerRsrcSyso(outPath, version string) error {
+	return WriteInstallerRsrcSysoArch(outPath, "amd64", version)
 }
 
 // WriteInstallerRsrcSysoArch is WriteInstallerRsrcSyso for a specific GOARCH ("amd64" or "arm64").
-func WriteInstallerRsrcSysoArch(outPath, goarch string) error {
-	return writeRsrcSyso(outPath, adminManifest("NetCombine.Setup", "NetCombine Setup", goarch), goarch)
+func WriteInstallerRsrcSysoArch(outPath, goarch, version string) error {
+	return writeRsrcSyso(outPath, adminManifest("NetCombine.Setup", "NetCombine Setup", goarch, version), goarch, SetupFileInfo(version))
 }
 
-func adminManifest(name, description, goarch string) string {
-	return fmt.Sprintf(adminManifestXML, goarch, name, description)
+func adminManifest(name, description, goarch, version string) string {
+	return fmt.Sprintf(adminManifestXML, fourPartVersion(version), goarch, name, description)
+}
+
+// parseVersion3 parses "1.2.3" (a "v" prefix and missing parts are allowed).
+func parseVersion3(v string) [3]uint16 {
+	var out [3]uint16
+	v = strings.TrimPrefix(strings.TrimSpace(v), "v")
+	for i, part := range strings.SplitN(v, ".", 3) {
+		n, err := strconv.Atoi(strings.TrimSpace(part))
+		if err == nil && n >= 0 && n < 65536 {
+			out[i] = uint16(n)
+		}
+	}
+	return out
+}
+
+func fourPartVersion(v string) string {
+	p := parseVersion3(v)
+	return fmt.Sprintf("%d.%d.%d.0", p[0], p[1], p[2])
 }
 
 // coffMachine returns the COFF machine type and the ADDR32NB relocation type for goarch.
@@ -225,7 +263,7 @@ func coffMachine(goarch string) (machine, addr32nb uint16, err error) {
 
 const adminManifestXML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity version="1.0.0.0" processorArchitecture="%s" name="%s" type="win32"/>
+  <assemblyIdentity version="%s" processorArchitecture="%s" name="%s" type="win32"/>
   <description>%s</description>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
     <security>
@@ -236,70 +274,139 @@ const adminManifestXML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?
   </trustInfo>
 </assembly>`
 
-func writeRsrcSyso(outPath string, manifestXML string, goarch string) error {
+// versionInfoResource builds an RT_VERSION (VS_VERSIONINFO) resource.
+func versionInfoResource(fi FileInfo) []byte {
+	utf16z := func(s string) []byte {
+		var b bytes.Buffer
+		for _, r := range utf16.Encode([]rune(s)) {
+			_ = binary.Write(&b, binary.LittleEndian, r)
+		}
+		b.Write([]byte{0, 0})
+		return b.Bytes()
+	}
+	pad4 := func(b *bytes.Buffer) {
+		for b.Len()%4 != 0 {
+			b.WriteByte(0)
+		}
+	}
+	// node writes one version block: header, key, value and children, each 32-bit aligned.
+	node := func(key string, wType uint16, value []byte, valueLen uint16, children ...[]byte) []byte {
+		var b bytes.Buffer
+		b.Write([]byte{0, 0}) // wLength, patched below
+		_ = binary.Write(&b, binary.LittleEndian, valueLen)
+		_ = binary.Write(&b, binary.LittleEndian, wType)
+		b.Write(utf16z(key))
+		pad4(&b)
+		b.Write(value)
+		for _, c := range children {
+			pad4(&b)
+			b.Write(c)
+		}
+		out := b.Bytes()
+		binary.LittleEndian.PutUint16(out[0:], uint16(len(out)))
+		return out
+	}
+	str := func(key, val string) []byte {
+		v := utf16z(val)
+		return node(key, 1, v, uint16(len(v)/2))
+	}
+
+	p := parseVersion3(fi.Version)
+	ms := uint32(p[0])<<16 | uint32(p[1])
+	ls := uint32(p[2]) << 16
+	var fixed bytes.Buffer
+	for _, v := range []uint32{
+		0xFEEF04BD, 0x00010000, // signature, struct version
+		ms, ls, ms, ls, // file version, product version
+		0x3F, 0, // flags mask, flags
+		0x00040004, 1, 0, // VOS_NT_WINDOWS32, VFT_APP, subtype
+		0, 0, // file date
+	} {
+		_ = binary.Write(&fixed, binary.LittleEndian, v)
+	}
+
+	four := fourPartVersion(fi.Version)
+	table := node("040904B0", 1, nil, 0,
+		str("CompanyName", fi.CompanyName),
+		str("FileDescription", fi.FileDescription),
+		str("FileVersion", four),
+		str("InternalName", strings.TrimSuffix(fi.OriginalFilename, ".exe")),
+		str("LegalCopyright", fi.Copyright),
+		str("OriginalFilename", fi.OriginalFilename),
+		str("ProductName", fi.ProductName),
+		str("ProductVersion", fi.Version),
+	)
+	stringInfo := node("StringFileInfo", 1, nil, 0, table)
+	translation := []byte{0x09, 0x04, 0xB0, 0x04} // en-US, Unicode (1200)
+	varInfo := node("VarFileInfo", 1, nil, 0, node("Translation", 0, translation, 4))
+	return node("VS_VERSION_INFO", 0, fixed.Bytes(), uint16(fixed.Len()), stringInfo, varInfo)
+}
+
+func writeRsrcSyso(outPath string, manifestXML string, goarch string, fi FileInfo) error {
 	machine, relocType, err := coffMachine(goarch)
 	if err != nil {
 		return err
 	}
-	withAdminManifest := manifestXML != ""
 	sizes := []int{16, 32, 48, 256}
-	type iconEntry struct {
-		size int
-		data []byte
-	}
-	entries := make([]iconEntry, 0, len(sizes))
+	icons := make([][]byte, 0, len(sizes))
 	for _, sz := range sizes {
 		im := Render(sz)
-		var payload []byte
 		if sz == 256 {
-			payload = EncodePNG(im)
+			icons = append(icons, EncodePNG(im))
 		} else {
-			payload = EncodeIconDIB(im)
+			icons = append(icons, EncodeIconDIB(im))
 		}
-		entries = append(entries, iconEntry{size: sz, data: payload})
 	}
 
-	// Build RT_GROUP_ICON payload (GRPICONDIR + n * GRPICONDIRENTRY)
+	// RT_GROUP_ICON payload (GRPICONDIR + n * GRPICONDIRENTRY)
 	var grp bytes.Buffer
-	_ = binary.Write(&grp, binary.LittleEndian, uint16(0))            // idReserved
-	_ = binary.Write(&grp, binary.LittleEndian, uint16(1))            // idType (1 = icon)
-	_ = binary.Write(&grp, binary.LittleEndian, uint16(len(entries))) // idCount
-	for i, e := range entries {
-		dim := byte(e.size)
-		if e.size >= 256 {
+	_ = binary.Write(&grp, binary.LittleEndian, uint16(0))          // idReserved
+	_ = binary.Write(&grp, binary.LittleEndian, uint16(1))          // idType (1 = icon)
+	_ = binary.Write(&grp, binary.LittleEndian, uint16(len(icons))) // idCount
+	for i, data := range icons {
+		dim := byte(sizes[i])
+		if sizes[i] >= 256 {
 			dim = 0
 		}
-		grp.WriteByte(dim)                                               // bWidth
-		grp.WriteByte(dim)                                               // bHeight
-		grp.WriteByte(0)                                                 // bColorCount
-		grp.WriteByte(0)                                                 // bReserved
-		_ = binary.Write(&grp, binary.LittleEndian, uint16(1))           // wPlanes
-		_ = binary.Write(&grp, binary.LittleEndian, uint16(32))          // wBitCount
-		_ = binary.Write(&grp, binary.LittleEndian, uint32(len(e.data))) // dwBytesInRes
-		_ = binary.Write(&grp, binary.LittleEndian, uint16(i+1))         // nID (RT_ICON ID)
+		grp.Write([]byte{dim, dim, 0, 0})                              // width, height, colours, reserved
+		_ = binary.Write(&grp, binary.LittleEndian, uint16(1))         // wPlanes
+		_ = binary.Write(&grp, binary.LittleEndian, uint16(32))        // wBitCount
+		_ = binary.Write(&grp, binary.LittleEndian, uint32(len(data))) // dwBytesInRes
+		_ = binary.Write(&grp, binary.LittleEndian, uint16(i+1))       // nID (RT_ICON ID)
 	}
 
-	// PE .rsrc Type IDs must be in ascending numeric order: 3 (RT_ICON), 14 (RT_GROUP_ICON), [24 (RT_MANIFEST)]
+	// Resource types in ascending ID order (required in PE .rsrc directories).
+	// Each type holds items with IDs 1..n, one language (en-US) each.
+	type resType struct {
+		id    uint32
+		items [][]byte
+	}
+	types := []resType{
+		{3, icons},                              // RT_ICON
+		{14, [][]byte{grp.Bytes()}},             // RT_GROUP_ICON
+		{16, [][]byte{versionInfoResource(fi)}}, // RT_VERSION
+	}
+	if manifestXML != "" {
+		types = append(types, resType{24, [][]byte{[]byte(manifestXML)}}) // RT_MANIFEST
+	}
+
 	const (
 		dirSize   = 16
 		entrySize = 8
 		dataDesc  = 16
 	)
-
-	numTypes := 2
-	totalLeaves := len(entries) + 1 // 4 icons + 1 group
-	if withAdminManifest {
-		numTypes = 3
-		totalLeaves++
+	// Layout: root dir, one dir per type, one language dir per item, data entries, blobs.
+	totalLeaves := 0
+	for _, t := range types {
+		totalLeaves += len(t.items)
 	}
-
-	typeIconDirOff := dirSize + numTypes*entrySize
-	typeGroupDirOff := typeIconDirOff + dirSize + len(entries)*entrySize
-	typeManifestDirOff := typeGroupDirOff + dirSize + 1*entrySize
-	langDirsOff := typeManifestDirOff
-	if withAdminManifest {
-		langDirsOff = typeManifestDirOff + dirSize + 1*entrySize
+	typeDirOff := make([]int, len(types))
+	off := dirSize + len(types)*entrySize
+	for i, t := range types {
+		typeDirOff[i] = off
+		off += dirSize + len(t.items)*entrySize
 	}
+	langDirsOff := off
 	dataEntriesOff := langDirsOff + totalLeaves*(dirSize+entrySize)
 	blobsOff := dataEntriesOff + totalLeaves*dataDesc
 
@@ -321,44 +428,26 @@ func writeRsrcSyso(outPath string, manifestXML string, goarch string) error {
 		_ = binary.Write(&rsrc, binary.LittleEndian, v)
 	}
 
-	// Level 1: Root directory
-	writeDir(numTypes)
-	writeDirEntry(3, typeIconDirOff, true)   // RT_ICON
-	writeDirEntry(14, typeGroupDirOff, true) // RT_GROUP_ICON
-	if withAdminManifest {
-		writeDirEntry(24, typeManifestDirOff, true) // RT_MANIFEST
+	// Level 1: root directory
+	writeDir(len(types))
+	for i, t := range types {
+		writeDirEntry(t.id, typeDirOff[i], true)
 	}
-
-	// Level 2: Type 3 (RT_ICON) -> IDs 1..len(entries)
-	writeDir(len(entries))
-	for i := range entries {
-		writeDirEntry(uint32(i+1), langDirsOff+i*(dirSize+entrySize), true)
+	// Level 2: one directory per type, entries IDs 1..n
+	leaf := 0
+	var blobs [][]byte
+	for _, t := range types {
+		writeDir(len(t.items))
+		for j, item := range t.items {
+			writeDirEntry(uint32(j+1), langDirsOff+leaf*(dirSize+entrySize), true)
+			blobs = append(blobs, item)
+			leaf++
+		}
 	}
-
-	// Level 2: Type 14 (RT_GROUP_ICON) -> ID 1
-	writeDir(1)
-	writeDirEntry(1, langDirsOff+len(entries)*(dirSize+entrySize), true)
-
-	// Level 2: Type 24 (RT_MANIFEST) -> ID 1
-	if withAdminManifest {
-		writeDir(1)
-		writeDirEntry(1, langDirsOff+(len(entries)+1)*(dirSize+entrySize), true)
-	}
-
-	// Level 3: Language directories
+	// Level 3: language directories
 	for i := 0; i < totalLeaves; i++ {
 		writeDir(1)
 		writeDirEntry(0x0409, dataEntriesOff+i*dataDesc, false)
-	}
-
-	// Blobs ordered identically to leaf directories
-	blobs := make([][]byte, 0, totalLeaves)
-	for _, e := range entries {
-		blobs = append(blobs, e.data)
-	}
-	blobs = append(blobs, grp.Bytes())
-	if withAdminManifest {
-		blobs = append(blobs, []byte(manifestXML))
 	}
 
 	var relocOffsets []uint32
@@ -369,11 +458,8 @@ func writeRsrcSyso(outPath string, manifestXML string, goarch string) error {
 		_ = binary.Write(&rsrc, binary.LittleEndian, uint32(len(b)))     // Size
 		_ = binary.Write(&rsrc, binary.LittleEndian, uint32(0))          // CodePage
 		_ = binary.Write(&rsrc, binary.LittleEndian, uint32(0))          // Reserved
-		alignedLen := (len(b) + 3) &^ 3
-		curBlobOff += alignedLen
+		curBlobOff += (len(b) + 3) &^ 3
 	}
-
-	// Append blobs padded to 4 bytes
 	for _, b := range blobs {
 		rsrc.Write(b)
 		for rsrc.Len()%4 != 0 {
@@ -391,7 +477,7 @@ func writeRsrcSyso(outPath string, manifestXML string, goarch string) error {
 	symPtr := relocPtr + uint32(len(relocOffsets)*10)
 
 	var out bytes.Buffer
-	// COFF Header (AMD64)
+	// COFF header
 	_ = binary.Write(&out, binary.LittleEndian, machine)   // Machine: AMD64 or ARM64
 	_ = binary.Write(&out, binary.LittleEndian, uint16(1)) // NumberOfSections
 	_ = binary.Write(&out, binary.LittleEndian, uint32(0)) // TimeDateStamp
@@ -400,7 +486,7 @@ func writeRsrcSyso(outPath string, manifestXML string, goarch string) error {
 	_ = binary.Write(&out, binary.LittleEndian, uint16(0)) // SizeOfOptionalHeader
 	_ = binary.Write(&out, binary.LittleEndian, uint16(0)) // Characteristics
 
-	// Section Header (.rsrc)
+	// Section header (.rsrc)
 	out.Write([]byte{'.', 'r', 's', 'r', 'c', 0, 0, 0})
 	_ = binary.Write(&out, binary.LittleEndian, uint32(0))                 // VirtualSize (0 in obj)
 	_ = binary.Write(&out, binary.LittleEndian, uint32(0))                 // VirtualAddress
@@ -412,17 +498,16 @@ func writeRsrcSyso(outPath string, manifestXML string, goarch string) error {
 	_ = binary.Write(&out, binary.LittleEndian, uint16(0))                 // NumberOfLinenumbers
 	_ = binary.Write(&out, binary.LittleEndian, uint32(0x40000040))        // IMAGE_SCN_CNT_INITIALIZED_DATA | IMAGE_SCN_MEM_READ
 
-	// Section Raw Data
 	out.Write(rsrcBytes)
 
-	// COFF Relocations (ADDR32NB: 3 on AMD64, 2 on ARM64)
+	// COFF relocations (ADDR32NB: 3 on AMD64, 2 on ARM64)
 	for _, off := range relocOffsets {
 		_ = binary.Write(&out, binary.LittleEndian, off)       // VirtualAddress
 		_ = binary.Write(&out, binary.LittleEndian, uint32(0)) // SymbolTableIndex (.rsrc)
-		_ = binary.Write(&out, binary.LittleEndian, relocType) // Type: ADDR32NB for this machine
+		_ = binary.Write(&out, binary.LittleEndian, relocType) // Type
 	}
 
-	// COFF Symbol Table: ".rsrc"
+	// COFF symbol table: ".rsrc"
 	out.Write([]byte{'.', 'r', 's', 'r', 'c', 0, 0, 0})
 	_ = binary.Write(&out, binary.LittleEndian, uint32(0)) // Value
 	_ = binary.Write(&out, binary.LittleEndian, int16(1))  // SectionNumber

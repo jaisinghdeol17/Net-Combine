@@ -4,15 +4,18 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"netcombine/internal/autostart"
 	"netcombine/internal/engine"
 	"netcombine/internal/logo"
 	"netcombine/internal/model"
 	"netcombine/internal/netwin"
+	"netcombine/internal/version"
 
 	"gioui.org/app"
 	"gioui.org/font"
@@ -141,10 +144,12 @@ func RunWithInstance(eng *engine.Engine, inst *netwin.SingleInstance) error {
 	}
 
 	a.tray = newTrayController(trayHooks{
-		onOpen:          a.showFromTray,
-		onToggleCombine: a.toggleCombine,
-		onExit:          a.quitApp,
-		getStatus:       a.currentTraySnapshot,
+		onOpen:            a.showFromTray,
+		onToggleCombine:   a.toggleCombine,
+		onExit:            a.quitApp,
+		getStatus:         a.currentTraySnapshot,
+		isAutoStart:       autostart.Enabled,
+		onToggleAutoStart: a.toggleAutoStart,
 	}, a.currentTraySnapshot())
 	defer a.tray.Close()
 
@@ -190,6 +195,12 @@ func RunWithInstance(eng *engine.Engine, inst *netwin.SingleInstance) error {
 					w.Run(func() {
 						configureNativeWindow(hwnd)
 					})
+					if StartInTray {
+						// Started by "Start with Windows": stay in the tray until opened.
+						a.hidden.Store(true)
+						a.balloonShown.Store(true)
+						w.Run(func() { hideNativeWindow(hwnd) })
+					}
 				}
 			} else {
 				a.setHWND(0)
@@ -273,6 +284,30 @@ func (a *App) showFromTray() {
 	a.win.Perform(system.ActionRaise)
 	a.refreshStatus()
 	a.win.Invalidate()
+}
+
+// StartInTray makes the window start hidden in the tray (set by the --tray flag).
+var StartInTray bool
+
+// toggleAutoStart turns "Start with Windows" on or off from the tray menu.
+func (a *App) toggleAutoStart() {
+	var err error
+	if autostart.Enabled() {
+		err = autostart.Disable()
+	} else {
+		exe, xerr := os.Executable()
+		if xerr != nil {
+			err = xerr
+		} else {
+			err = autostart.Enable(exe)
+		}
+	}
+	if err != nil {
+		a.setUIError("Start with Windows: " + err.Error())
+		if a.eng != nil {
+			a.eng.Log("error", "Start with Windows: "+err.Error())
+		}
+	}
 }
 
 func (a *App) quitApp() {
@@ -524,6 +559,13 @@ func (a *App) layoutTopChrome(gtx layout.Context, st model.EngineStatus) layout.
 											t.TextSize = 13
 											t.Color = colText
 											t.Font.Weight = font.Bold
+											return t.Layout(gtx)
+										}),
+										layout.Rigid(layout.Spacer{Width: 6}.Layout),
+										layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+											t := material.Body2(a.th, "v"+version.Version)
+											t.TextSize = 11
+											t.Color = colMuted
 											return t.Layout(gtx)
 										}),
 										layout.Rigid(layout.Spacer{Width: 10}.Layout),
