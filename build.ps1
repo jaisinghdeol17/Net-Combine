@@ -2,8 +2,8 @@ $ErrorActionPreference = "Stop"
 
 $env:PATH = "C:\Program Files\Go\bin;" + $env:PATH
 $env:CGO_ENABLED = "0"
-# x86-64-v2 (SSE4.2/POPCNT): every CPU that runs Windows 11, and nearly every 64-bit PC since 2009.
-$env:GOAMD64 = "v2"
+# Baseline x86-64 (GOAMD64=v1) so the app runs on every 64-bit Intel and AMD CPU.
+$env:GOAMD64 = "v1"
 # Profile-guided optimization: go build picks up cmd/netcombine/default.pgo automatically (-pgo=auto).
 # The bundled profile comes from BenchmarkTCPDownload (~5% faster downloads). For a profile of real
 # traffic, run elevated while combining:  NetCombine.exe -cpuprofile cmd\netcombine\default.pgo

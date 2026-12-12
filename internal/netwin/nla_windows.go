@@ -195,7 +195,7 @@ func EnsureTunnelNetworkProfileName(ifIndex uint32, desiredName string) {
 			`}`,
 		esc(guidStr), esc(desiredName),
 	)
-	cmd := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", ps)
+	cmd := exec.Command(PowerShellPath(), "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", ps)
 	cmd.SysProcAttr = &syscall.SysProcAttr{
 		HideWindow:    true,
 		CreationFlags: windows.CREATE_NO_WINDOW,

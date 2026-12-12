@@ -42,9 +42,11 @@ Most PCs have more than one way online (a wired connection, Wi-Fi, a phone hotsp
 
 ### Requirements
 
-- Windows 10 or 11, 64-bit (x64)
+- Windows 10 or 11, 64-bit, on any Intel or AMD processor (x64). ARM64 PCs (such as Snapdragon laptops) aren't supported yet; Setup tells you if your PC is one.
 - Administrator rights. NetCombine creates a virtual network adapter and adjusts routes, which Windows only allows for administrators. It asks for them when it starts.
 - Two or more working internet connections
+
+Nothing else needs to be installed: no .NET, Visual C++ runtime or drivers to download. Setup installs everything NetCombine needs, including the signed Wintun network driver library, and Windows already includes the rest.
 
 ## Using NetCombine
 
@@ -117,7 +119,7 @@ cd Net-Combine
 .\build.ps1
 ```
 
-`build.ps1` generates the icon and manifest resources, builds `NetCombine.exe`, packs it into the `NetCombine-Setup.exe` installer, and runs `go vet` and the unit tests. Release builds use `GOAMD64=v2`, `-trimpath`, and profile-guided optimization (`cmd/netcombine/default.pgo`).
+`build.ps1` generates the icon and manifest resources, builds `NetCombine.exe`, packs it into the `NetCombine-Setup.exe` installer, and runs `go vet` and the unit tests. Release builds target baseline x86-64 (`GOAMD64=v1`, so they run on every 64-bit Intel and AMD CPU) and use `-trimpath` and profile-guided optimization (`cmd/netcombine/default.pgo`).
 
 ### Tests and benchmarks
 

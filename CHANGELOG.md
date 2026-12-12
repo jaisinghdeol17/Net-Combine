@@ -20,15 +20,20 @@ First public release.
 - Live dashboard: per-adapter throughput, traffic share, flows, and top apps per link.
 - System tray icon with open, start/stop and exit actions; single-instance window.
 - Self-contained installer with Start menu and desktop shortcuts and an Apps & Features uninstaller.
+  Setup installs the signed `wintun.dll` up front (checksum-verified) and checks that the PC is
+  supported (64-bit Intel/AMD) before installing.
 - Headless mode (`-headless`) and CPU profiling (`-cpuprofile <file>`).
 - Engine benchmarks that run the full packet path without administrator rights.
 
 ### Performance
-- Built with `GOAMD64=v2`, `-trimpath`, and profile-guided optimization (about 5% faster
-  downloads through the engine in benchmarks).
+- Built with profile-guided optimization (about 5% faster downloads through the engine in
+  benchmarks) and `-trimpath`, targeting baseline x86-64 so it runs on every 64-bit Intel and AMD CPU.
 - Measured about 3.9 Gbit/s through the engine on a Ryzen 7 (benchmark, loopback).
 
 ### Fixed (during pre-release testing)
+- Windows tools (`netsh`, `route`, PowerShell, `taskkill`) are run from System32 by full path, so
+  NetCombine works even when the PATH environment variable is broken.
+- Uninstall now removes the install folder completely (including `wintun.dll`).
 - Reconnects from a reused Windows source port to the same server could hang for up to 60 seconds
   because the engine's TCP stack held the old connection in TIME_WAIT.
 

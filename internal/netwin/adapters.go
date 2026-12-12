@@ -479,7 +479,7 @@ func CleanupTunnelRoutes(ifIndex uint32) error {
 }
 
 func runHidden(name string, args ...string) error {
-	cmd := exec.Command(name, args...)
+	cmd := exec.Command(SystemTool(name), args...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{
 		HideWindow:    true,
 		CreationFlags: windows.CREATE_NO_WINDOW,

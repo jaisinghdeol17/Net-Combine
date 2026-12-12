@@ -66,6 +66,27 @@ func EnsureLoaded() (string, error) {
 	return dllPath, initErr
 }
 
+// InstallTo writes the embedded, checksum-verified wintun.dll into dir (used by Setup so a
+// fresh install is complete before the first launch).
+func InstallTo(dir string) error {
+	sum := sha256.Sum256(embeddedDLL)
+	if hex.EncodeToString(sum[:]) != expectedSHA256 {
+		return fmt.Errorf("embedded wintun.dll checksum mismatch")
+	}
+	path := filepath.Join(dir, "wintun.dll")
+	if err := writeVerifiedDLL(path); err != nil {
+		return err
+	}
+	written, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	if got := sha256.Sum256(written); hex.EncodeToString(got[:]) != expectedSHA256 {
+		return fmt.Errorf("wintun.dll verification failed after writing %s", path)
+	}
+	return nil
+}
+
 func writeVerifiedDLL(path string) error {
 	if existing, err := os.ReadFile(path); err == nil {
 		sum := sha256.Sum256(existing)

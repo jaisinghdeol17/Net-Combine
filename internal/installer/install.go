@@ -13,14 +13,15 @@ import (
 	"time"
 
 	"netcombine/internal/netwin"
+	"netcombine/internal/wintun"
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 )
 
 const (
-	AppName      = "NetCombine"
-	AppVersion   = "1.0.0"
+	AppName    = "NetCombine"
+	AppVersion = "1.0.0"
 )
 
 // Options configures application installation.
@@ -96,6 +97,12 @@ func Install(opts Options) error {
 	if len(opts.PayloadGzip) == 0 {
 		return fmt.Errorf("missing embedded %s payload", appName)
 	}
+	if !opts.SkipSystemIntegration {
+		report(0.05, "Checking this PC...")
+		if err := netwin.CheckSupportedPC(); err != nil {
+			return err
+		}
+	}
 
 	report(0.10, "Stopping any running "+appName+" instance...")
 	if !opts.SkipSystemIntegration {
@@ -117,6 +124,11 @@ func Install(opts Options) error {
 	}
 	if err := writeFileAtomically(exePath, rawExe, 0o755); err != nil {
 		return fmt.Errorf("write %s: %w", exeName, err)
+	}
+
+	report(0.58, "Installing network driver library (wintun.dll)...")
+	if err := wintun.InstallTo(dir); err != nil {
+		return fmt.Errorf("install wintun.dll: %w", err)
 	}
 
 	report(0.68, "Installing uninstaller...")
@@ -206,6 +218,7 @@ func Uninstall(opts UninstallOptions) error {
 
 	report(0.45, "Removing application files...")
 	_ = os.Remove(filepath.Join(dir, exeName))
+	_ = os.Remove(filepath.Join(dir, "wintun.dll"))
 
 	if !opts.SkipSystemIntegration {
 		report(0.65, "Removing Start Menu and Desktop shortcuts...")
@@ -256,7 +269,7 @@ func samePath(a, b string) bool {
 }
 
 func stopRunningProcess(exeName string) {
-	cmd := exec.Command("taskkill", "/IM", exeName, "/T", "/F")
+	cmd := exec.Command(netwin.SystemTool("taskkill"), "/IM", exeName, "/T", "/F")
 	cmd.SysProcAttr = &syscall.SysProcAttr{
 		HideWindow:    true,
 		CreationFlags: windows.CREATE_NO_WINDOW,
@@ -301,7 +314,7 @@ func createShortcut(lnkPath, targetPath, args, workDir, iconPath, desc string, r
 			`$s.Save()`,
 		esc(lnkPath), esc(targetPath), esc(args), esc(workDir), esc(iconPath), esc(desc),
 	)
-	cmd := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script)
+	cmd := exec.Command(netwin.PowerShellPath(), "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script)
 	cmd.SysProcAttr = &syscall.SysProcAttr{
 		HideWindow:    true,
 		CreationFlags: windows.CREATE_NO_WINDOW,
@@ -349,26 +362,40 @@ func writeUninstallRegistryFor(appName, publisher, installDir, exePath, uninstal
 	return nil
 }
 
+// installedFiles are the files Setup and the app place in the install directory. Uninstall
+// removes exactly these (never a recursive delete), so a custom -dir can't lose other files.
+var installedFiles = []string{"NetCombine.exe", "Uninstall.exe", "wintun.dll", "NetCombine.exe.tmp", "Uninstall.exe.tmp", "wintun.dll.tmp"}
+
 func scheduleSelfCleanup(dir string, skipCmd bool) {
-	if skipCmd {
-		_ = os.Remove(filepath.Join(dir, "Uninstall.exe"))
+	selfPath, _ := os.Executable()
+	inTargetDir := selfPath != "" && strings.HasPrefix(strings.ToLower(selfPath), strings.ToLower(dir)+string(filepath.Separator))
+	if skipCmd || !inTargetDir {
+		for _, f := range installedFiles {
+			_ = os.Remove(filepath.Join(dir, f))
+		}
 		_ = os.Remove(dir)
 		return
 	}
-	selfPath, err := os.Executable()
-	if err == nil {
-		inTargetDir := strings.HasPrefix(strings.ToLower(selfPath), strings.ToLower(dir)+string(filepath.Separator))
-		if !inTargetDir {
-			_ = os.Remove(filepath.Join(dir, "Uninstall.exe"))
-			_ = os.Remove(dir)
-			return
+	// Uninstall.exe is running from the install folder and can't delete itself: remove what we
+	// can now, then let a hidden cmd finish once this process has exited.
+	for _, f := range installedFiles {
+		if !samePath(filepath.Join(dir, f), selfPath) {
+			_ = os.Remove(filepath.Join(dir, f))
 		}
 	}
-	// Spawn delayed hidden cmd to remove Uninstall.exe and empty folder once process exits.
-	cmd := exec.Command("cmd.exe", "/C", fmt.Sprintf(`ping 127.0.0.1 -n 3 > nul & rmdir /S /Q "%s"`, dir))
+	cmdExe := netwin.SystemTool("cmd")
+	cmd := exec.Command(cmdExe)
+	// Pass the exact command line: Go's argument escaping (\") isn't understood by cmd.exe.
 	cmd.SysProcAttr = &syscall.SysProcAttr{
 		HideWindow:    true,
 		CreationFlags: windows.CREATE_NO_WINDOW,
+		CmdLine:       selfCleanupCmdLine(cmdExe, netwin.SystemTool("ping"), dir),
 	}
 	_ = cmd.Start()
+}
+
+// selfCleanupCmdLine waits ~2 s, deletes Uninstall.exe, then removes the folder if it's empty.
+func selfCleanupCmdLine(cmdExe, pingExe, dir string) string {
+	return fmt.Sprintf(`"%s" /D /C ""%s" -n 3 127.0.0.1 >nul & del /F /Q "%s" & rmdir "%s""`,
+		cmdExe, pingExe, filepath.Join(dir, "Uninstall.exe"), dir)
 }

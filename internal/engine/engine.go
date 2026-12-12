@@ -217,6 +217,10 @@ func (e *Engine) Start() error {
 		e.starting.Store(false)
 	}()
 
+	if err := netwin.CheckSupportedPC(); err != nil {
+		e.setError(err.Error())
+		return err
+	}
 	if _, err := wintun.EnsureLoaded(); err != nil {
 		e.setError(fmt.Sprintf("Wintun load failed: %v", err))
 		return err

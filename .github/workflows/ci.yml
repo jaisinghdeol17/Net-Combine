@@ -15,7 +15,7 @@ jobs:
     runs-on: windows-latest
     env:
       CGO_ENABLED: "0"
-      GOAMD64: v2
+      GOAMD64: v1
     steps:
       - uses: actions/checkout@v4
 
