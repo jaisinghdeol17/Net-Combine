@@ -48,18 +48,27 @@ type adapterAnimKey struct {
 	idx   uint32
 }
 
-type appAnimKey struct {
-	field string
-	name  string
-}
-
 const (
 	keyScreenFade animKey = "screenFade"
 	keyOrbStart   animKey = "orbStart"
 	keyModeEqual  animKey = "modeEqual"
-	keyTotalRx    animKey = "totalRx"
-	keyTotalTx    animKey = "totalTx"
 )
+
+// statusPollInterval is how often the dashboard reads the engine's numbers. Once a second
+// keeps the figures readable; faster made every digit flicker like an unfinished app.
+const statusPollInterval = time.Second
+
+// formatMbps shows whole megabits from 10 Mbps up and one decimal below, so the large
+// numbers don't churn through tenths that nobody can read at a glance.
+func formatMbps(v float64) string {
+	if v < 0.05 {
+		return "0 Mbps"
+	}
+	if v >= 9.95 {
+		return fmt.Sprintf("%.0f Mbps", v)
+	}
+	return fmt.Sprintf("%.1f Mbps", v)
+}
 
 // App is the single-binary native GPU desktop UI backed directly in-memory by *engine.Engine.
 type App struct {
@@ -163,7 +172,7 @@ func RunWithInstance(eng *engine.Engine, inst *netwin.SingleInstance) error {
 	stopTick := make(chan struct{})
 	defer close(stopTick)
 	go func() {
-		ticker := time.NewTicker(500 * time.Millisecond)
+		ticker := time.NewTicker(statusPollInterval)
 		defer ticker.Stop()
 		for {
 			select {
@@ -962,8 +971,8 @@ func (a *App) layoutControlCard(gtx layout.Context, st model.EngineStatus) layou
 }
 
 func (a *App) layoutTelemetryCard(gtx layout.Context, st model.EngineStatus, peakRx, peakTx float64) layout.Dimensions {
-	rx := a.anim.to(keyTotalRx, st.TotalRxMbps, 0.32)
-	tx := a.anim.to(keyTotalTx, st.TotalTxMbps, 0.32)
+	// Numbers change once per poll instead of rolling every frame toward the next value.
+	rx, tx := st.TotalRxMbps, st.TotalTxMbps
 	return drawFillBox(gtx, colSurface, colBorder, 13, layout.Inset{Top: 14, Bottom: 14, Left: 18, Right: 18}, func(gtx layout.Context) layout.Dimensions {
 		dotCol := colIdleDot
 		linkLbl := "Idle"
@@ -984,7 +993,7 @@ func (a *App) layoutTelemetryCard(gtx layout.Context, st model.EngineStatus, pea
 func (a *App) layoutTelemetryRow(gtx layout.Context, st model.EngineStatus, rx, tx, peakRx, peakTx float64, dotCol color.NRGBA, linkLbl string, linkCol color.NRGBA) layout.Dimensions {
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		layout.Flexed(1.0, func(gtx layout.Context) layout.Dimensions {
-			return a.layoutHeroKPI(gtx, "DOWNLOAD", fmt.Sprintf("%.1f Mbps", rx), fmt.Sprintf("Peak %.1f Mbps", peakRx), colRx, colMuted)
+			return a.layoutHeroKPI(gtx, "DOWNLOAD", formatMbps(rx), "Peak "+formatMbps(peakRx), colRx, colMuted)
 		}),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return layout.Inset{Left: 14, Right: 14}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
@@ -992,7 +1001,7 @@ func (a *App) layoutTelemetryRow(gtx layout.Context, st model.EngineStatus, rx, 
 			})
 		}),
 		layout.Flexed(1.0, func(gtx layout.Context) layout.Dimensions {
-			return a.layoutHeroKPI(gtx, "UPLOAD", fmt.Sprintf("%.1f Mbps", tx), fmt.Sprintf("Peak %.1f Mbps", peakTx), colTx, colMuted)
+			return a.layoutHeroKPI(gtx, "UPLOAD", formatMbps(tx), "Peak "+formatMbps(peakTx), colTx, colMuted)
 		}),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return layout.Inset{Left: 14, Right: 14}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
@@ -1225,8 +1234,7 @@ func (a *App) layoutAdapterCard(gtx layout.Context, ad model.AdapterState) layou
 
 	idx := ad.Info.IfIndex
 	live := ad.Config.Enabled && ad.Healthy
-	rxMbps := a.anim.to(adapterAnimKey{"rx", idx}, ad.RxMbps, 0.32)
-	txMbps := a.anim.to(adapterAnimKey{"tx", idx}, ad.TxMbps, 0.32)
+	rxMbps, txMbps := ad.RxMbps, ad.TxMbps
 	share := a.anim.to(adapterAnimKey{"share", idx}, ad.EffectiveShare, 0.28)
 	onMix := a.anim.to(adapterAnimKey{"on", idx}, b2f(live), 0.12)
 
@@ -1331,7 +1339,7 @@ func (a *App) layoutAdapterCard(gtx layout.Context, ad model.AdapterState) layou
 				return drawBox(gtx, colInner, colBorder, 9, layout.Inset{Top: 7, Bottom: 7, Left: 12, Right: 12}, func(gtx layout.Context) layout.Dimensions {
 					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 						layout.Flexed(1.0, func(gtx layout.Context) layout.Dimensions {
-							return a.layoutMiniStat(gtx, "Download", fmt.Sprintf("%.1f Mbps", rxMbps), lerpColor(colMuted, colRx, enabledMix))
+							return a.layoutMiniStat(gtx, "Download", formatMbps(rxMbps), lerpColor(colMuted, colRx, enabledMix))
 						}),
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 							return layout.Inset{Left: 8, Right: 10}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
@@ -1339,7 +1347,7 @@ func (a *App) layoutAdapterCard(gtx layout.Context, ad model.AdapterState) layou
 							})
 						}),
 						layout.Flexed(1.0, func(gtx layout.Context) layout.Dimensions {
-							return a.layoutMiniStat(gtx, "Upload", fmt.Sprintf("%.1f Mbps", txMbps), lerpColor(colMuted, colTx, enabledMix))
+							return a.layoutMiniStat(gtx, "Upload", formatMbps(txMbps), lerpColor(colMuted, colTx, enabledMix))
 						}),
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 							return layout.Inset{Left: 8, Right: 10}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
@@ -1558,8 +1566,6 @@ func (a *App) stableTopApps(apps []model.AppUsageState) []model.AppUsageState {
 
 func (a *App) layoutAppUsageRow(gtx layout.Context, item model.AppUsageState) layout.Dimensions {
 	iconOp, hasIcon := a.getAppIcon(item.ExePath)
-	item.RxMbps = a.anim.to(appAnimKey{"rx", item.Name}, item.RxMbps, 0.32)
-	item.TxMbps = a.anim.to(appAnimKey{"tx", item.Name}, item.TxMbps, 0.32)
 	initial := "?"
 	if len(item.Name) > 0 {
 		initial = strings.ToUpper(item.Name[:1])
@@ -1598,14 +1604,14 @@ func (a *App) layoutAppUsageRow(gtx layout.Context, item model.AppUsageState) la
 				)
 			}),
 			layout.Flexed(0.75, func(gtx layout.Context) layout.Dimensions {
-				dl := material.Body2(a.th, fmt.Sprintf("↓ %.1f Mbps", item.RxMbps))
+				dl := material.Body2(a.th, "↓ "+formatMbps(item.RxMbps))
 				dl.TextSize = 12
 				dl.Color = colRx
 				dl.Font.Weight = font.Bold
 				return dl.Layout(gtx)
 			}),
 			layout.Flexed(0.75, func(gtx layout.Context) layout.Dimensions {
-				ul := material.Body2(a.th, fmt.Sprintf("↑ %.1f Mbps", item.TxMbps))
+				ul := material.Body2(a.th, "↑ "+formatMbps(item.TxMbps))
 				ul.TextSize = 12
 				ul.Color = colTx
 				ul.Font.Weight = font.SemiBold

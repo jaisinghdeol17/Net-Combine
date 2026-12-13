@@ -40,14 +40,25 @@ how traffic flows through it and where each part lives in the code.
 
 ## Load balancing (`internal/balancer`)
 
-- **Auto**: smooth weighted round-robin. Each healthy link's weight comes from its estimated
-  capacity (calibrated speed, peak and live throughput), its probe latency, its current number of
-  flows, and a penalty for recent dial failures. Idle links get new flows first, so every link is
-  put to work quickly.
+- **Auto**: a link that has not been handed a new flow for a few seconds is served first, so every
+  enabled link keeps carrying traffic. Otherwise each new flow goes to the link with the best
+  spare-capacity score: the square root of its estimated capacity (calibrated speed, peak and live
+  throughput), lowered by how busy it is right now and by latency, divided by the flows it was
+  handed in the last few seconds (a decaying count, so idle keep-alive sockets don't count as
+  load). A failed dial lowers a link's score to 60% for 5 s.
+- **Capacity probing**: in Auto mode, a link running at 85% or more of its estimate has the
+  estimate raised by 10% per sample (up to its reported link speed), so it is offered more flows.
+  If it can't deliver, its live rate stays below the new estimate and the estimate decays.
+- **Calibration**: when combining starts in Auto mode, each link downloads over 3 parallel
+  streams for about 3 s, and the best 1-second window after the first byte is its speed. A link
+  that gives no reading is measured again after 20 s, up to 3 attempts.
+- **Keeping links**: slow or flaky links are never dropped for being slow. Dial timeouts, refused
+  and reset connections only apply the short penalty above. A link leaves rotation only when a
+  dial error shows its address or interface is gone (then Windows adapters are re-scanned, and
+  flows close only if the adapter really went down or changed address), or when 3 consecutive
+  probes (every 4 s) fail while it carries no traffic. It rejoins on its first successful probe.
 - **Equal**: each new flow goes to the healthy link with the fewest active flows, with ties broken
   round-robin.
-- Health comes from `internal/preflight` probes every 4 s. Repeated dial failures mark a link
-  unhealthy at once, cancel its in-flight dials and close its flows, so they reconnect elsewhere.
 - Switching an adapter off in the UI closes its flows immediately (instant cutover).
 
 ## DNS (`internal/engine`, `internal/dnscache`)

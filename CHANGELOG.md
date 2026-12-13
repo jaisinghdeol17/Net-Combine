@@ -6,6 +6,27 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+- **Auto mode puts every link to work.** A link that hasn't had a new connection for a few
+  seconds gets the next one, so a burst of connections (like a speed test) uses all links before
+  doubling up. After that, new connections go to the link with the most spare capacity, and
+  speed differences count less than before, so a phone hotspot gets its fair share next to a
+  fast wired line.
+- **Auto mode asks links for more.** A link running near its estimated speed has the estimate
+  raised so it is offered more connections; if it can't deliver, the estimate settles back.
+- **Slow and flaky links are no longer dropped.** Timeouts and failed connections only lower a
+  link's priority for a few seconds, and its working connections keep running. A link is paused
+  only when its address is gone or it has had no internet for about 12 seconds, and it rejoins
+  as soon as it works again.
+- The dashboard updates once a second, and speeds show as "8.4 Mbps" below 10 and whole numbers
+  above, so the numbers no longer flicker.
+
+### Fixed
+- Link speed measurement is more accurate: it uses 3 parallel downloads and the best
+  1-second window after the first byte, instead of an average dragged down by connection
+  start-up. A link that gives no reading (common with phone hotspots) is measured again after
+  20 seconds, up to 3 attempts, instead of keeping a low guess.
+
 ## [1.0.1] - 2026-12-12
 
 ### Added

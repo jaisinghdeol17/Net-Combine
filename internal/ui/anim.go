@@ -24,7 +24,7 @@ func newAnimator() *animator {
 }
 
 // maxFrameStep caps the step taken after a long gap between frames (data-driven
-// redraws arrive every 500 ms), so the first frame of a transition doesn't jump.
+// redraws arrive once a second), so the first frame of a transition doesn't jump.
 const maxFrameStep = 1.0 / 30.0
 
 func (an *animator) begin(now time.Time) {

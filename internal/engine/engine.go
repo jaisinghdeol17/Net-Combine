@@ -549,18 +549,88 @@ func (e *Engine) SetMode(mode model.BalancerMode) {
 	}
 }
 
+// Phone tethering can stop passing traffic for several seconds and then recover. A link that
+// gives no speed reading is measured again after calibrationRetryDelay, up to
+// calibrationAttempts times in total, so one bad moment doesn't leave it starved all session.
+var (
+	calibrationAttempts   = 3
+	calibrationRetryDelay = 20 * time.Second
+)
+
 func (e *Engine) calibrateAdaptersBg(adapters []model.AdapterInfo) {
-	if len(adapters) == 0 {
-		return
-	}
-	ctx, cancel := context.WithTimeout(e.bgCtx, 2500*time.Millisecond)
-	defer cancel()
-	speedMap := preflight.CalibrateAll(ctx, adapters)
-	for _, a := range adapters {
-		if mbps, ok := speedMap[a.IfIndex]; ok && mbps > 0 {
+	calibrateWithRetry(e.bgCtx, adapters, calibrationAttempts, calibrationRetryDelay,
+		func(ctx context.Context, list []model.AdapterInfo) map[uint32]float64 {
+			ctx, cancel := context.WithTimeout(ctx, preflight.CalibrationBudget)
+			defer cancel()
+			return preflight.CalibrateAll(ctx, list)
+		},
+		func(retry []model.AdapterInfo) []model.AdapterInfo {
+			// Retry only while combining in Auto mode, and only links that are still enabled.
+			if !e.running.Load() || e.balancer.Mode() != model.ModeAuto {
+				return nil
+			}
+			var keep []model.AdapterInfo
+			for _, a := range retry {
+				if info, ok := e.balancer.AdapterInfo(a.IfIndex); ok && e.balancer.IsEnabled(a.IfIndex) && info.Up && info.Gateway != "" {
+					keep = append(keep, info)
+				}
+			}
+			return keep
+		},
+		func(a model.AdapterInfo, mbps float64) {
 			e.balancer.SetMeasuredSpeed(a.IfIndex, mbps)
 			e.addLog("info", fmt.Sprintf("Auto-calibrated %s: ~%.1f Mbps", a.Name, mbps))
+		},
+		func(a model.AdapterInfo, willRetry bool) {
+			if willRetry {
+				e.addLog("info", fmt.Sprintf("Couldn't measure %s's speed; trying again in %s", a.Name, calibrationRetryDelay))
+			} else {
+				e.addLog("warn", fmt.Sprintf("Couldn't measure %s's speed; using an estimate until it carries traffic", a.Name))
+			}
+		},
+	)
+}
+
+// calibrateWithRetry measures adapters and re-measures the ones that gave no reading.
+// filter re-checks which adapters may still be retried (nil or empty stops early).
+func calibrateWithRetry(
+	ctx context.Context,
+	adapters []model.AdapterInfo,
+	attempts int,
+	delay time.Duration,
+	measure func(context.Context, []model.AdapterInfo) map[uint32]float64,
+	filter func([]model.AdapterInfo) []model.AdapterInfo,
+	onResult func(model.AdapterInfo, float64),
+	onMiss func(a model.AdapterInfo, willRetry bool),
+) {
+	pending := adapters
+	for attempt := 1; attempt <= attempts && len(pending) > 0; attempt++ {
+		if attempt > 1 {
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(delay):
+			}
+			if pending = filter(pending); len(pending) == 0 {
+				return
+			}
 		}
+		speeds := measure(ctx, pending)
+		var missed []model.AdapterInfo
+		for _, a := range pending {
+			if mbps, ok := speeds[a.IfIndex]; ok && mbps > 0 {
+				onResult(a, mbps)
+			} else {
+				missed = append(missed, a)
+			}
+		}
+		if ctx.Err() != nil {
+			return
+		}
+		for _, a := range missed {
+			onMiss(a, attempt < attempts)
+		}
+		pending = missed
 	}
 }
 
@@ -1015,8 +1085,8 @@ func (e *Engine) handleTCP(ctx context.Context, r *tcp.ForwarderRequest) {
 			continue
 		}
 		if e.balancer.RecordDialFailure(cand.IfIndex, err.Error()) {
-			e.cancelAdapterDials(cand.IfIndex)
-			e.closeFlowsOnAdapter(cand.IfIndex)
+			// The adapter's address looks gone. Re-scan Windows adapters: if it really is
+			// down or changed IP, RefreshAdapters closes its flows; otherwise they keep running.
 			go e.RefreshAdapters()
 		}
 		if e.dialErrLogged.Add(1) <= 5 {
@@ -1227,8 +1297,8 @@ func (e *Engine) handleUDP(ctx context.Context, id stack.TransportEndpointID, wq
 			continue
 		}
 		if e.balancer.RecordDialFailure(cand.IfIndex, err.Error()) {
-			e.cancelAdapterDials(cand.IfIndex)
-			e.closeFlowsOnAdapter(cand.IfIndex)
+			// The adapter's address looks gone. Re-scan Windows adapters: if it really is
+			// down or changed IP, RefreshAdapters closes its flows; otherwise they keep running.
 			go e.RefreshAdapters()
 		}
 		if e.dialErrLogged.Add(1) <= 5 {

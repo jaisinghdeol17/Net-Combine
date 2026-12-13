@@ -79,7 +79,7 @@ Nothing else needs to be installed: no .NET, Visual C++ runtime or drivers to do
 - **Equal / Auto**: choose how traffic is shared (see below).
 - **Close (×)**: hides the window to the tray. Use the tray menu to reopen, toggle combining, turn **Start with Windows** on or off, or exit.
 
-**Auto** (default) weighs each link by its measured speed and latency, so a 300 Mbps fiber line gets more connections than a 50 Mbps hotspot.
+**Auto** (default) weighs each link by its measured speed, latency and spare capacity, so a 300 Mbps fiber line gets more connections than a 50 Mbps hotspot. Every link keeps getting connections, so slow or flaky links (like phone tethering) still add their bandwidth instead of being dropped.
 **Equal** spreads new connections evenly across all healthy links.
 
 <br clear="right">

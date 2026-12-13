@@ -46,6 +46,10 @@ type trackedAdapter struct {
 	consecDialFails  int
 	activeTraffic    bool
 	pendingDials     atomic.Int64
+
+	// Auto mode: decaying count of connections handed to this link recently (see recentFlowsAt).
+	recentFlows float64
+	recentAt    time.Time
 }
 
 // Balancer automatically measures adapter capacities and distributes flows
@@ -229,8 +233,14 @@ func (b *Balancer) SetMeasuredSpeed(ifIndex uint32, mbps float64) {
 	}
 }
 
+// probeFailsBeforePause is how many consecutive failed reachability probes (one every ~4 s)
+// pause an idle link. Slow or jittery links pass probes; only a link with no internet at all
+// is paused, and the next successful probe brings it straight back.
+const probeFailsBeforePause = 3
+
 // SetHealth updates the probed health and latency of an adapter.
-// Requires 2 consecutive probe failures (or zero active traffic) before marking a healthy adapter down.
+// A healthy adapter is paused only after probeFailsBeforePause consecutive failures while it
+// carries no traffic.
 func (b *Balancer) SetHealth(ifIndex uint32, healthy bool, latencyMs int64, errMsg string) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -254,7 +264,7 @@ func (b *Balancer) SetHealth(ifIndex uint32, healthy bool, latencyMs int64, errM
 	}
 
 	ta.probeFailCount++
-	if ta.healthy && (ta.activeTraffic || ta.probeFailCount < 2) {
+	if ta.healthy && (ta.activeTraffic || ta.probeFailCount < probeFailsBeforePause) {
 		return
 	}
 	ta.healthy = false
@@ -310,8 +320,31 @@ func (b *Balancer) SampleRates(elapsed time.Duration) {
 		} else if ta.peakMbps > 0 {
 			ta.peakMbps *= 0.997
 		}
+
+		// Ask for more: a link running near its estimated capacity probably has headroom we
+		// haven't seen yet, so raise the estimate and let Auto mode hand it more connections.
+		// If it can't deliver, live traffic stays below the new estimate and the peak decays.
+		if b.mode == model.ModeAuto && ta.cfg.Enabled && ta.healthy && ta.counters.ActiveConns.Load() > 0 {
+			capNow := b.estimatedCapacityMbps(ta)
+			if smoothedTotal >= capNow*saturationRatio {
+				raised := capNow * capacityProbeStep
+				if ta.info.LinkMbps > 0 && raised > float64(ta.info.LinkMbps) {
+					raised = float64(ta.info.LinkMbps)
+				}
+				if raised > ta.peakMbps {
+					ta.peakMbps = raised
+				}
+			}
+		}
 	}
 }
+
+const (
+	// saturationRatio is how close to its estimated capacity a link must run to be probed upward.
+	saturationRatio = 0.85
+	// capacityProbeStep is the factor the estimate grows by each sample while saturated.
+	capacityProbeStep = 1.10
+)
 
 // SelectCandidates picks the best adapter for a new flow to maximize total multi-WAN throughput,
 // returning backup adapters right behind it for instant failover.
@@ -365,14 +398,69 @@ func (b *Balancer) selectInternal(reserve bool) ([]model.AdapterInfo, uint32) {
 		return nil, 0
 	}
 
-	// Equal-share scheduling:
-	// 1. Fill any idle healthy adapter first (ignoring stale keep-alive sockets).
-	// 2. Otherwise pick the healthy adapter with the lowest active load (breaking ties via equal smooth round-robin)
-	//    so every enabled healthy adapter receives an equal share of connections while failing links step back cleanly.
+	now := time.Now()
+	var bestIdx int
+	if b.mode == model.ModeEqual {
+		bestIdx = b.pickEqualLocked(eligible, now)
+	} else {
+		bestIdx = b.pickAutoLocked(eligible, now)
+	}
+
+	var reserved uint32
+	if reserve {
+		chosen := eligible[bestIdx]
+		chosen.pendingDials.Add(1)
+		chosen.lastFlowStart = now
+		reserved = chosen.info.IfIndex
+	}
+
+	res := make([]model.AdapterInfo, 0, len(eligible))
+	res = append(res, eligible[bestIdx].info)
+	for i, ta := range eligible {
+		if i != bestIdx {
+			res = append(res, ta.info)
+		}
+	}
+	return res, reserved
+}
+
+// pickAutoLocked chooses the link a new connection should use in Auto mode.
+//
+// A link nobody has given a new connection for a few seconds is served first, so every
+// enabled link keeps carrying traffic. Otherwise the link with the highest score wins: its
+// spare capacity (estimate minus what it carries right now), divided by the connections it
+// was handed in the last few seconds. Idle keep-alive sockets don't count as load, and the
+// recent-connection count decays, so the choice tracks what each link is actually doing.
+func (b *Balancer) pickAutoLocked(eligible []*trackedAdapter, now time.Time) int {
+	bestIdx, bestScore := -1, -math.MaxFloat64
+	for i, ta := range eligible {
+		if ta.recentFlowsAt(now) >= autoUntouchedBelow || ta.pendingDials.Load() > 0 {
+			continue
+		}
+		if s := b.autoScoreLocked(ta); s > bestScore {
+			bestIdx, bestScore = i, s
+		}
+	}
+	if bestIdx >= 0 {
+		return bestIdx
+	}
+	bestIdx, bestScore = 0, -math.MaxFloat64
+	for i, ta := range eligible {
+		if s := b.autoScoreLocked(ta); s > bestScore {
+			bestIdx, bestScore = i, s
+		}
+	}
+	return bestIdx
+}
+
+// pickEqualLocked chooses the link a new connection should use in Equal mode:
+//  1. Fill any idle healthy adapter first (ignoring stale keep-alive sockets).
+//  2. Otherwise pick the healthy adapter with the lowest active load (breaking ties via equal smooth round-robin)
+//     so every enabled healthy adapter receives an equal share of connections while failing links step back cleanly.
+func (b *Balancer) pickEqualLocked(eligible []*trackedAdapter, now time.Time) int {
 	hasBusy := false
 	bestIdleIdx := -1
 	bestIdleWeight := -math.MaxFloat64
-	now := time.Now()
 	for i, ta := range eligible {
 		activeConns := ta.counters.ActiveConns.Load()
 		pending := ta.pendingDials.Load()
@@ -400,8 +488,8 @@ func (b *Balancer) selectInternal(reserve bool) ([]model.AdapterInfo, uint32) {
 			ta.currentWeight += w
 		}
 		eligible[bestIdx].currentWeight -= totalWeight
-	} else if b.mode == model.ModeEqual {
-		// Equal mode: pick the healthy adapter with fewest active flows and break ties evenly.
+	} else {
+		// Pick the healthy adapter with fewest active flows and break ties evenly.
 		minAdjustedLoad := math.MaxFloat64
 		bestRR := -math.MaxFloat64
 		var totalWeight float64
@@ -422,37 +510,36 @@ func (b *Balancer) selectInternal(reserve bool) ([]model.AdapterInfo, uint32) {
 			}
 		}
 		eligible[bestIdx].currentWeight -= totalWeight
-	} else {
-		// Auto mode: distribute via Smooth Weighted Round-Robin using capacity/latency/load scores.
-		bestScore := -math.MaxFloat64
-		var totalWeight float64
-		for i, ta := range eligible {
-			w := b.autoScoreLocked(ta)
-			totalWeight += w
-			ta.currentWeight += w
-			if ta.currentWeight > bestScore {
-				bestScore = ta.currentWeight
-				bestIdx = i
-			}
-		}
-		eligible[bestIdx].currentWeight -= totalWeight
 	}
+	return bestIdx
+}
 
-	var reserved uint32
-	if reserve {
-		eligible[bestIdx].pendingDials.Add(1)
-		eligible[bestIdx].lastFlowStart = now
-		reserved = eligible[bestIdx].info.IfIndex
-	}
+// Auto-mode tuning.
+const (
+	// autoCapacityExponent compresses speed differences: one connection rarely fills a link,
+	// so strict speed-proportional sharing left slower links (phones) with almost nothing.
+	autoCapacityExponent = 0.5
+	// autoRecentTau is how long a newly handed-out connection keeps counting as load (time constant).
+	autoRecentTau = 3 * time.Second
+	// autoUntouchedBelow: a link whose recent-connection count decayed below this is served first.
+	autoUntouchedBelow = 0.35
+	// autoFailPenalty and autoFailCooldown soften a link right after a failed dial.
+	autoFailPenalty  = 0.6
+	autoFailCooldown = 5 * time.Second
+	// autoBusyWeight is how strongly current traffic lowers a link's spare-capacity score.
+	autoBusyWeight = 0.8
+)
 
-	res := make([]model.AdapterInfo, 0, len(eligible))
-	res = append(res, eligible[bestIdx].info)
-	for i, ta := range eligible {
-		if i != bestIdx {
-			res = append(res, ta.info)
-		}
+// recentFlowsAt returns the decayed count of connections handed to this link recently.
+func (ta *trackedAdapter) recentFlowsAt(now time.Time) float64 {
+	if ta.recentFlows == 0 || ta.recentAt.IsZero() {
+		return 0
 	}
-	return res, reserved
+	dt := now.Sub(ta.recentAt)
+	if dt <= 0 {
+		return ta.recentFlows
+	}
+	return ta.recentFlows * math.Exp(-dt.Seconds()/autoRecentTau.Seconds())
 }
 
 func (b *Balancer) estimatedCapacityMbps(ta *trackedAdapter) float64 {
@@ -478,8 +565,25 @@ func (b *Balancer) autoScoreLocked(ta *trackedAdapter) float64 {
 		return w
 	}
 
+	// Auto: what a new connection could get here, shared with the connections this link was
+	// handed in the last few seconds.
+	// Dials still connecting count too, so a burst of simultaneous connections spreads out.
+	now := time.Now()
+	return b.autoBaseScoreLocked(ta, now) / (1 + ta.recentFlowsAt(now) + float64(ta.pendingDials.Load()))
+}
+
+// autoBaseScoreLocked rates a link's spare capacity in Auto mode: its (compressed) speed
+// estimate, lowered by how busy it is right now, by latency, and briefly after a failed dial.
+func (b *Balancer) autoBaseScoreLocked(ta *trackedAdapter, now time.Time) float64 {
 	capMbps := b.estimatedCapacityMbps(ta)
-	capScore := math.Pow(capMbps, 0.85) * 3.0
+
+	util := (ta.rxMbps + ta.txMbps) / capMbps
+	if util > 1 {
+		util = 1
+	} else if util < 0 {
+		util = 0
+	}
+	headroom := 1 - autoBusyWeight*util
 
 	latencyFactor := 1.0
 	if ta.latencyMs > 0 {
@@ -487,31 +591,21 @@ func (b *Balancer) autoScoreLocked(ta *trackedAdapter) float64 {
 	}
 
 	penalty := 1.0
-	if !ta.lastFailTime.IsZero() && time.Since(ta.lastFailTime) < 10*time.Second {
-		penalty = 0.2
+	if !ta.lastFailTime.IsZero() && now.Sub(ta.lastFailTime) < autoFailCooldown {
+		penalty = autoFailPenalty
 	}
 
-	active := ta.counters.ActiveConns.Load()
-	conns := float64(active + ta.pendingDials.Load())
-	loadDivisor := 1.0 + conns*0.65
-	idleBoost := 1.0
-	if conns == 0 {
-		idleBoost = 1.6
-	}
+	return math.Pow(capMbps, autoCapacityExponent) * headroom * latencyFactor * penalty
+}
 
-	congestionFactor := 1.0
-	if active >= 2 && !ta.lastFlowStart.IsZero() && time.Since(ta.lastFlowStart) > 2*time.Second {
-		live := ta.rxMbps + ta.txMbps
-		if live < capMbps*0.25 {
-			congestionFactor = 0.7
-		}
+// shareWeightLocked is the weight shown as each link's traffic share: Equal's flat weights,
+// or Auto's spare-capacity score without the short-lived per-connection part, so the share
+// on screen doesn't jump with every new connection.
+func (b *Balancer) shareWeightLocked(ta *trackedAdapter) float64 {
+	if b.mode == model.ModeEqual {
+		return b.autoScoreLocked(ta)
 	}
-
-	w := (capScore * latencyFactor * penalty * idleBoost * congestionFactor) / loadDivisor
-	if w < 1.0 {
-		w = 1.0
-	}
-	return w
+	return b.autoBaseScoreLocked(ta, time.Now())
 }
 
 // RecordConnStart increments active & total connection counters and returns lock-free atomic counters.
@@ -519,8 +613,11 @@ func (b *Balancer) RecordConnStart(ifIndex uint32) *AdapterCounters {
 	b.mu.Lock()
 	ta, ok := b.adapters[ifIndex]
 	if ok {
-		ta.lastFlowStart = time.Now()
+		now := time.Now()
+		ta.lastFlowStart = now
 		ta.consecDialFails = 0
+		ta.recentFlows = ta.recentFlowsAt(now) + 1
+		ta.recentAt = now
 	}
 	b.mu.Unlock()
 	if !ok {
@@ -541,9 +638,11 @@ func (b *Balancer) RecordConnEnd(ifIndex uint32) {
 	}
 }
 
-// RecordDialFailure records a connection dial error, applies a temporary cooldown,
-// and marks an adapter offline immediately when its IP/interface disappears or fails repeatedly.
-// Returns true when callers should refresh Windows adapter state immediately.
+// RecordDialFailure records a connection dial error and applies a temporary cooldown (a lower
+// weight for a few seconds). Timeouts and refused or reset connections never take a link out
+// of rotation: slow and flaky links (phone tethering) keep adding their bandwidth.
+// A link is only marked down when the error shows its IP address or interface is gone, and the
+// caller then re-scans Windows adapters to confirm. Returns true in that case.
 func (b *Balancer) RecordDialFailure(ifIndex uint32, errMsg string) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -556,17 +655,21 @@ func (b *Balancer) RecordDialFailure(ifIndex uint32, errMsg string) bool {
 	ta.lastError = errMsg
 	ta.consecDialFails++
 
-	lower := strings.ToLower(errMsg)
-	hardDrop := strings.Contains(lower, "not valid in its context") ||
-		strings.Contains(lower, "unreachable host") ||
-		strings.Contains(lower, "network is unreachable") ||
-		strings.Contains(lower, "bind:")
-	if hardDrop || ta.consecDialFails >= 3 {
+	if interfaceGone(errMsg) {
 		ta.healthy = false
 		ta.latencyMs = -1
 		return true
 	}
 	return false
+}
+
+// interfaceGone reports whether a dial error means the adapter's address or interface no
+// longer exists (as opposed to a slow, lossy or briefly unreachable path).
+func interfaceGone(errMsg string) bool {
+	lower := strings.ToLower(errMsg)
+	return strings.Contains(lower, "not valid in its context") ||
+		strings.Contains(lower, "network is unreachable") ||
+		strings.Contains(lower, "bind:")
 }
 
 // RecordBytes adds relayed bytes to an adapter's counters.
@@ -595,7 +698,7 @@ func (b *Balancer) Snapshot() (adapters []model.AdapterState, totalRxMbps, total
 		ta := b.adapters[idx]
 		if ta.cfg.Enabled && ta.info.Up && ta.info.Gateway != "" && ta.healthy {
 			activeCount++
-			w := b.autoScoreLocked(ta)
+			w := b.shareWeightLocked(ta)
 			rawWeights[idx] = w
 			weightSum += w
 		}

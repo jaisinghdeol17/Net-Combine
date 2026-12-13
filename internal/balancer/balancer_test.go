@@ -65,6 +65,7 @@ func TestAllEnabledAdaptersStayActiveEvenOnSameGateway(t *testing.T) {
 		if len(cands) != 3 {
 			t.Fatalf("expected all 3 adapters active, got %d", len(cands))
 		}
+		b.RecordConnStart(cands[0].IfIndex)
 		counts[cands[0].IfIndex]++
 	}
 
@@ -153,9 +154,10 @@ func TestAutoFailoverWhenAdapterFails(t *testing.T) {
 	b.SetMeasuredSpeed(10, 500)
 	b.SetMeasuredSpeed(20, 100)
 
-	// Mark adapter 10 unhealthy (requires 2 consecutive failures)
-	b.SetHealth(10, false, -1, "timeout")
-	b.SetHealth(10, false, -1, "timeout")
+	// Mark adapter 10 unhealthy (requires probeFailsBeforePause consecutive failures)
+	for i := 0; i < probeFailsBeforePause; i++ {
+		b.SetHealth(10, false, -1, "timeout")
+	}
 
 	cands := b.SelectCandidates()
 	if len(cands) != 1 || cands[0].IfIndex != 20 {
@@ -264,6 +266,7 @@ func TestIdleKeepAliveSocketsDoNotPreventThreeAdapterSpread(t *testing.T) {
 	b.mu.Lock()
 	for _, ta := range b.adapters {
 		ta.lastFlowStart = stale
+		ta.recentAt = stale
 		ta.activeTraffic = false
 	}
 	b.mu.Unlock()
