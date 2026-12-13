@@ -3,4 +3,4 @@
 package version
 
 // Version is the NetCombine release version (semantic versioning, no "v" prefix).
-const Version = "1.0.1"
+const Version = "1.0.2"

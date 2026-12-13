@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-13
+
 ### Changed
 - **Auto mode puts every link to work.** A link that hasn't had a new connection for a few
   seconds gets the next one, so a burst of connections (like a speed test) uses all links before
@@ -81,6 +83,7 @@ First public release.
 - Reconnects from a reused Windows source port to the same server could hang for up to 60 seconds
   because the engine's TCP stack held the old connection in TIME_WAIT.
 
-[Unreleased]: https://github.com/jaisinghdeol17/Net-Combine/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/jaisinghdeol17/Net-Combine/compare/v1.0.2...HEAD
+[1.0.2]: https://github.com/jaisinghdeol17/Net-Combine/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/jaisinghdeol17/Net-Combine/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/jaisinghdeol17/Net-Combine/releases/tag/v1.0.0
