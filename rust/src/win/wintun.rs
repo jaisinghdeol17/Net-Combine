@@ -256,4 +256,31 @@ mod tests {
         assert_eq!(hash(&fs::read(install_to(&dir).unwrap()).unwrap()), DLL_SHA256);
         fs::remove_dir_all(&dir).unwrap();
     }
+
+    /// Takes over this PC's traffic for a moment and gives it back.
+    #[test]
+    #[ignore = "needs administrator rights and interrupts the internet"]
+    fn windows_sends_its_traffic_into_the_adapter() {
+        use crate::win::routes;
+        use std::time::{Duration, Instant};
+        let adapter = Adapter::create().unwrap();
+        let session = adapter.start().unwrap();
+        routes::configure(adapter.luid, &[[1, 1, 1, 1].into()]).unwrap();
+        assert!(routes::active(adapter.luid));
+        let socket = std::net::UdpSocket::bind("0.0.0.0:0").unwrap();
+        let end = Instant::now() + Duration::from_secs(10);
+        let mut found = false;
+        while !found && Instant::now() < end {
+            // The address is reserved for examples; the packet goes nowhere.
+            let _ = socket.send_to(b"hello", "203.0.113.7:9");
+            std::thread::sleep(Duration::from_millis(50));
+            while let Some(hit) = session.try_recv(|p| p.len() > 20 && p[16..20] == [203, 0, 113, 7]).unwrap() {
+                found |= hit;
+            }
+        }
+        let luid = adapter.luid;
+        drop((session, adapter));
+        assert!(found, "no packet arrived");
+        assert!(!routes::active(luid), "the routes stayed behind");
+    }
 }

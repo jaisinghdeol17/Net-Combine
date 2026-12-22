@@ -38,6 +38,9 @@ jobs:
       - name: Test
         run: cargo test --workspace
 
+      - name: Test the virtual adapter
+        run: cargo test --lib windows_sends_its_traffic_into_the_adapter -- --ignored
+
       - name: Lint
         run: cargo clippy --workspace --all-targets -- -D warnings
 
