@@ -21,7 +21,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 - If the virtual adapter stops working while combining, NetCombine starts it again within about a
   second. If it keeps failing, NetCombine stops and normal internet comes back.
-- A press on a button or switch is no longer lost if the mouse moves at the same moment.
 - Slow replies are no longer cut off after 5 seconds.
 
 ## [1.0.2] - 2026-12-13
