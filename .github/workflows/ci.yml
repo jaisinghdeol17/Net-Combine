@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, rust]
   pull_request:
   workflow_dispatch:
 
@@ -13,52 +13,54 @@ jobs:
   build:
     name: Build and test (${{ matrix.label }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: windows-latest
-            arch: amd64
             label: Windows x64
             suffix: ""
           - os: windows-11-arm
-            arch: arm64
             label: Windows ARM64
             suffix: "-arm64"
-    env:
-      CGO_ENABLED: "0"
-      GOAMD64: v1
-      GOARCH: ${{ matrix.arch }}
+    defaults:
+      run:
+        working-directory: rust
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
+      - name: Set up Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy
+          rustup default stable
 
-      - name: Generate app resources
-        run: go run ./cmd/genicon
+      - name: Test
+        run: cargo test --workspace
 
-      - name: Build NetCombine${{ matrix.suffix }}.exe
-        run: go build -trimpath -ldflags="-H windowsgui -s -w" -o NetCombine${{ matrix.suffix }}.exe ./cmd/netcombine
+      - name: Lint
+        run: cargo clippy --workspace --all-targets -- -D warnings
 
-      - name: Package installer payload
-        run: go run ./cmd/geninstaller NetCombine${{ matrix.suffix }}.exe ${{ matrix.arch }}
+      - name: Build
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          cargo build --release -p netcombine
+          if ($LASTEXITCODE) { exit 1 }
+          Copy-Item target/release/netcombine.exe dist/NetCombine${{ matrix.suffix }}.exe
+          # Setup carries the finished program inside it.
+          $env:NETCOMBINE_EXE = (Resolve-Path dist/NetCombine${{ matrix.suffix }}.exe).Path
+          cargo build --release -p netcombine-setup
+          if ($LASTEXITCODE) { exit 1 }
+          Copy-Item target/release/netcombine-setup.exe dist/NetCombine-Setup${{ matrix.suffix }}.exe
 
-      - name: Vet
-        run: go vet ./...
-
-      - name: Test (native ${{ matrix.arch }})
-        run: go test -count=1 ./...
-
-      - name: Build NetCombine-Setup${{ matrix.suffix }}.exe
-        run: go build -trimpath -ldflags="-H windowsgui -s -w" -o NetCombine-Setup${{ matrix.suffix }}.exe ./cmd/installer
+      - name: Install, update, combine and uninstall
+        run: ../.github/scripts/install-test.ps1 -Suffix "${{ matrix.suffix }}"
+        env:
+          GH_TOKEN: ${{ github.token }}
 
       - name: Upload binaries
         uses: actions/upload-artifact@v4
         with:
-          name: NetCombine-${{ matrix.arch }}-${{ github.sha }}
-          path: |
-            NetCombine${{ matrix.suffix }}.exe
-            NetCombine-Setup${{ matrix.suffix }}.exe
+          name: NetCombine${{ matrix.suffix }}-${{ github.sha }}
+          path: rust/dist/*.exe
           retention-days: 14
