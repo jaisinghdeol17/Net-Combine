@@ -508,6 +508,9 @@ fn put_ethernet_first(s: &Shared) {
     match routes::put_first(e.if_index, e.luid, best) {
         Ok(()) => {
             s.scan();
+            if ethernet_to_put_first(&s.balancer.snapshot().adapters).is_some() {
+                return s.log.add("warn", format!("Windows kept its own order instead of putting {name} first."));
+            }
             s.log.add("info", format!("{name} is now Windows' first choice while NetCombine is off."));
         }
         Err(why) => s.log.add("warn", format!("{name} couldn't be made Windows' first choice: {why}")),

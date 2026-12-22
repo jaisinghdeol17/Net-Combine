@@ -181,6 +181,19 @@ pub fn remove_stale() {
 pub fn put_first(if_index: u32, luid: u64, others: u32) -> Result<()> {
     let route = default_route_metrics().iter().find(|r| r.0 == luid).map_or(0, |r| r.1);
     let metric = others.saturating_sub(route + 1).clamp(1, 10);
+    // SAFETY: the row is a plain structure initialised by Windows before use.
+    unsafe {
+        let mut row = MIB_IPINTERFACE_ROW::default();
+        InitializeIpInterfaceEntry(&mut row);
+        row.InterfaceLuid = luid_of(luid);
+        row.Family = AF_INET;
+        check(GetIpInterfaceEntry(&mut row))?;
+        row.UseAutomaticMetric = false;
+        row.Metric = metric;
+        row.SitePrefixLength = 0; // Windows refuses the row otherwise
+        check(SetIpInterfaceEntry(&mut row))?;
+    }
+    // That lasts until Windows restarts; this is what it uses afterwards.
     let (which, metric) = (format!("interface={if_index}"), format!("metric={metric}"));
     let args = ["interface", "ipv4", "set", "interface", &which, &metric, "store=persistent"];
     let out = super::sys::run_hidden("netsh.exe", &args)?;
