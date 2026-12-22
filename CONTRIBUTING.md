@@ -44,15 +44,17 @@ cargo test --release --lib relay_speed -- --ignored --nocapture    # throughput 
 
 ### Code style
 
-- Idiomatic Rust without warnings. Every `unsafe` block says why it is sound.
+- Idiomatic Rust without warnings. Say why each `unsafe` block is sound.
 - Avoid allocations and locks on the per-packet and per-byte paths in `rust/src/relay`.
 - Calls into Windows go in `rust/src/win`.
 
 ## Releases
 
-Maintainers bump the version in `rust/Cargo.toml`, update `CHANGELOG.md`, run `rust\build.ps1`, tag `vX.Y.Z`, and attach
-`NetCombine-Setup.exe`, `NetCombine.exe`, `NetCombine-Setup-arm64.exe` and `NetCombine-arm64.exe` with
-their SHA-256 checksums to a GitHub release. Then copy `packaging/winget/manifests/.../<old version>` to the new
+Maintainers bump the version in `rust/Cargo.toml`, update `CHANGELOG.md`, run `rust\build.ps1`, wait for
+CI to pass, tag `vX.Y.Z`, and attach `NetCombine-Setup.exe`, `NetCombine.exe`, `NetCombine-Setup-arm64.exe`
+and `NetCombine-arm64.exe` with their SHA-256 checksums to a GitHub release. Never rename these files:
+installed copies look for them by name and update themselves. If libraries changed, update
+`THIRD_PARTY_NOTICES.md` and `rust/THIRD_PARTY_LICENSES.txt` too. Then copy `packaging/winget/manifests/.../<old version>` to the new
 version, update `PackageVersion`, the installer URLs and SHA-256 hashes, check it with
 `winget validate --manifest <folder>`, and submit it to
 [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs).

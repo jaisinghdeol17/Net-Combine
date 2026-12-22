@@ -28,10 +28,11 @@ how traffic flows through it and where each part lives in the code.
    sessions) and adds two `/1` routes. Being more specific than `0.0.0.0/0`, they win over every
    adapter's default route without deleting it, so stopping or crashing leaves the original
    routing intact once the routes are removed. Leftover routes from an earlier session are cleaned
-   up whenever combining starts, and by the uninstaller. IPv6 `/1` routes are also captured, and those connections are refused
-   immediately so apps fall back to IPv4.
+   up whenever combining starts, and by the uninstaller. IPv6 traffic is captured the same way, and
+   those connections are refused immediately so apps fall back to IPv4.
 2. **Terminate.** Packets read from Wintun are sorted by connection. Every TCP connection gets its
-   own small TCP endpoint and task, so all processor cores are used. UDP flows are passed on as they are.
+   own small TCP endpoint and task, so all processor cores are used. UDP flows are passed on as they
+   are.
 3. **Balance.** For every new flow the balancer returns an ordered list of candidate links. It
    dials the destination on the first one, falling back to the next (up to three) if that dial
    fails. The outbound socket is pinned to the chosen physical adapter.
@@ -45,7 +46,8 @@ how traffic flows through it and where each part lives in the code.
   spare-capacity score: the square root of its estimated capacity (calibrated speed, peak and live
   throughput), lowered by how busy it is right now and by latency, divided by the flows it was
   handed in the last few seconds (a decaying count, so idle keep-alive sockets don't count as
-  load). A failed dial lowers a link's score to 60% for 5 s.
+  load). A failed dial lowers a link's score to 60% for 5 s, but only if another link then reaches
+  the same server; if none does, the server is the problem.
 - **Capacity probing**: in Auto mode, a link running at 85% or more of its estimate has the
   estimate raised by 10% per sample (up to its reported link speed), so it is offered more flows.
   If it can't deliver, its live rate stays below the new estimate and the estimate decays.
@@ -80,7 +82,7 @@ the query is sent to Cloudflare and Google over several links at once and the fi
 - If the virtual adapter stops working or its routes disappear, it is started again within about a
   second. After 3 repairs in 2 minutes NetCombine stops, so normal internet comes back.
 - While not combining, NetCombine makes sure Windows prefers a wired link that has internet over
-  other links by lowering its interface metric.
+  other links by lowering its interface metric. Windows keeps that setting.
 
 ## User interface (`rust/src/ui`)
 

@@ -25,27 +25,16 @@ Most PCs have more than one way online (a wired connection, Wi-Fi, a phone hotsp
 - **No VPN server, no subscription.** Everything runs locally on your PC; traffic goes straight from each adapter to the internet.
 - **One small native app.** A single 8 MB Windows executable written in Rust that needs about 15 MB of memory. No browser engine, no .NET, no background services.
 - **Smart balancing.** *Auto* mode measures each link's speed and latency and sends more traffic to the faster one; *Equal* mode splits connections evenly.
-- **Instant failover.** Switch an adapter off and its connections move to the remaining links immediately; an unplugged or dead link is dropped within seconds.
+- **Instant failover.** Switch an adapter off and its connections close at once, so apps reconnect through the remaining links. An unplugged link is noticed within about 2 seconds. A link without internet is left out within seconds.
+- **Repairs itself.** If the virtual adapter stops working, NetCombine starts it again within about a second. If it keeps failing, NetCombine stops and your normal internet comes back.
+- **Ethernet first.** While it isn't combining, NetCombine makes sure Windows prefers a wired connection that has internet over Wi-Fi or a phone.
 - **See where your bandwidth goes.** Live per-adapter throughput, traffic share, and the top apps using each link.
 - **Always up to date.** Every time it opens, NetCombine checks for a new version and installs it automatically, verified against the release's SHA-256 checksum.
 - **Lives in the tray.** Close the window and NetCombine keeps running in the system tray; start or stop combining from there. Turn on **Start with Windows** in the tray menu to have it ready every time you sign in.
 
 ## Download and install
 
-### Option 1: winget (recommended)
-
-Install with Windows' built-in package manager. It picks the right version for your PC (Intel/AMD or ARM64) and avoids the browser download warning:
-
-```powershell
-winget install jaisinghdeol17.NetCombine
-```
-
-Update later with `winget upgrade jaisinghdeol17.NetCombine`, and remove with `winget uninstall jaisinghdeol17.NetCombine`.
-
-> [!NOTE]
-> NetCombine has been submitted to the winget catalog. Until Microsoft approves it, use Option 2.
-
-### Option 2: download the installer
+### Option 1: download the installer (recommended)
 
 1. Download the installer for your PC from the [latest release](https://github.com/jaisinghdeol17/Net-Combine/releases/latest):
 
@@ -62,11 +51,24 @@ Update later with `winget upgrade jaisinghdeol17.NetCombine`, and remove with `w
 > [!NOTE]
 > Builds aren't code-signed yet, so Windows SmartScreen may say *"Windows protected your PC"*. Click **More info → Run anyway**. Each release lists SHA-256 checksums so you can verify the download.
 
+### Option 2: winget
+
+> [!NOTE]
+> NetCombine has been submitted to the winget catalog and is waiting for Microsoft's approval. Until then this command doesn't find it, so use Option 1.
+
+Install with Windows' built-in package manager. It picks the right version for your PC (Intel/AMD or ARM64) and avoids the browser download warning:
+
+```powershell
+winget install jaisinghdeol17.NetCombine
+```
+
+Update later with `winget upgrade jaisinghdeol17.NetCombine`, and remove with `winget uninstall jaisinghdeol17.NetCombine`.
+
 ### Requirements
 
 - Windows 10 or 11, 64-bit: any Intel or AMD (x64) PC, or an ARM64 PC with the ARM64 build
 - Administrator rights. NetCombine creates a virtual network adapter and adjusts routes, which Windows only allows for administrators. It asks for them when it starts.
-- Two or more working internet connections
+- Two or more working internet connections. VPN and virtual machine adapters don't count; NetCombine leaves them alone.
 
 Nothing else needs to be installed: no .NET, Visual C++ runtime or drivers to download. Setup installs everything NetCombine needs, including the signed Wintun network driver library, and Windows already includes the rest.
 
@@ -117,6 +119,12 @@ Version 1.0 combines IPv4 traffic. While combining, IPv6 connections are caught 
 <summary><b>Is my traffic sent through a third-party server?</b></summary>
 
 No. There is no relay or VPN server. Each connection goes directly from one of your own adapters to its destination, exactly as it would without NetCombine.
+</details>
+
+<details>
+<summary><b>Does it change anything while it isn't combining?</b></summary>
+
+One thing: if Windows prefers Wi-Fi or a phone over a wired connection that has internet, NetCombine puts Ethernet first. Windows remembers that, also after uninstalling. To undo it, open the Ethernet adapter's IPv4 properties, choose **Advanced** and tick **Automatic metric**. NetCombine may set it again the next time it opens.
 </details>
 
 <details>
