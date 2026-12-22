@@ -61,7 +61,7 @@
         </div>
         <p class="meta"><span id="version">Latest version</span> · <span id="arch-note">64-bit Windows 10 &amp; 11 · x64 and ARM64</span> · <a href="#download">Other downloads</a></p>
         <div class="shot-stage"><div class="shot" id="hero-shot">
-          <img src="images/dashboard.png" alt="NetCombine dashboard combining Ethernet and Wi-Fi at 300 Mbps" width="1620" height="873">
+          <img src="images/dashboard.png?v=3" alt="NetCombine dashboard combining Ethernet and Wi-Fi at 300 Mbps" width="1620" height="873">
         </div></div>
       </div>
     </section>
@@ -71,7 +71,7 @@
         <div><strong data-count="3" data-suffix="+">0</strong><span>connections at once</span></div>
         <div><strong data-count="0">0</strong><span>VPN or relay servers</span></div>
         <div><strong data-count="1" data-prefix="&lt;" data-suffix="%">0</strong><span>CPU when idle</span></div>
-        <div><strong data-count="3.9" data-suffix=" Gbit/s" data-dec="1">0</strong><span>engine throughput</span></div>
+        <div><strong data-count="15" data-prefix="~" data-suffix=" MB">0</strong><span>of memory</span></div>
       </div>
     </section>
 
@@ -183,9 +183,9 @@
         <div class="grid">
           <article class="card reveal"><div class="ico ico-blue">⇉</div><h3>Combine everything</h3><p>Ethernet, Wi-Fi, USB tethering and phone hotspots, all working together at the same time.</p></article>
           <article class="card reveal"><div class="ico ico-green">⚖</div><h3>Smart balancing</h3><p><strong>Auto</strong> mode weighs each link by measured speed and latency. <strong>Equal</strong> mode splits connections evenly.</p></article>
-          <article class="card reveal"><div class="ico ico-violet">↻</div><h3>Instant failover</h3><p>Switch a link off or lose it, and its connections move to the others without restarting anything.</p></article>
+          <article class="card reveal"><div class="ico ico-violet">↻</div><h3>Instant failover</h3><p>Switch a link off or lose it, and new connections use the others right away. If NetCombine's own virtual adapter fails, it repairs itself within about a second.</p></article>
           <article class="card reveal"><div class="ico ico-blue">▤</div><h3>Live dashboard</h3><p>Per-link speed, traffic share and connections, plus the apps using the most bandwidth.</p></article>
-          <article class="card reveal"><div class="ico ico-green">⚡</div><h3>Native and light</h3><p>One small native app for Intel, AMD and ARM64. Under 1% CPU when idle, about 3.9 Gbit/s engine throughput.</p></article>
+          <article class="card reveal"><div class="ico ico-green">⚡</div><h3>Native and light</h3><p>One 8 MB app for Intel, AMD and ARM64, written in Rust. About 15 MB of memory with the window open and under 1% CPU when idle.</p></article>
           <article class="card reveal"><div class="ico ico-violet">🔒</div><h3>Private by design</h3><p>No relay or VPN servers, no account, no tracking. Each connection goes straight from your own adapter to the internet.</p></article>
         </div>
       </div>
@@ -210,8 +210,8 @@
           <li class="reveal"><span>3</span><div><h3>Traffic is shared out</h3><p>Each new connection is opened on the best link at that moment. Press Stop and Windows goes straight back to normal.</p></div></li>
         </ol>
         <div class="how-shots reveal">
-          <img src="images/ready.png" alt="NetCombine ready screen with the GO button" width="1620" height="873" loading="lazy">
-          <img src="images/dashboard.png" alt="NetCombine dashboard while combining" width="1620" height="873" loading="lazy">
+          <img src="images/ready.png?v=3" alt="NetCombine ready screen with the GO button" width="1620" height="873" loading="lazy">
+          <img src="images/dashboard.png?v=3" alt="NetCombine dashboard while combining" width="1620" height="873" loading="lazy">
         </div>
         <p class="note center reveal"><a href="https://github.com/jaisinghdeol17/Net-Combine/blob/main/docs/ARCHITECTURE.md">Technical details →</a></p>
       </div>
@@ -249,6 +249,7 @@
         <details><summary>Is my traffic sent through someone else's server?</summary><p>No. There's no relay or VPN server. Each connection goes directly from one of your own adapters to its destination, exactly as it would without NetCombine.</p></details>
         <details><summary>Does it work with IPv6?</summary><p>Version 1.0 combines IPv4 traffic. While combining, IPv6 connections are refused immediately, so apps switch to IPv4 within a millisecond instead of bypassing NetCombine.</p></details>
         <details><summary>Why does it need administrator rights?</summary><p>It creates a virtual network adapter (using the signed open-source Wintun driver) and adds routes, which Windows only allows for administrators. Stopping NetCombine removes the routes and restores normal networking.</p></details>
+        <details><summary>Does it change anything while it isn't combining?</summary><p>One thing: if Windows prefers Wi-Fi or a phone over a wired connection that has internet, NetCombine puts Ethernet first. Windows remembers that. To undo it, open the Ethernet adapter's IPv4 properties, choose <em>Advanced</em> and tick <em>Automatic metric</em>.</p></details>
         <details><summary>How do I uninstall it?</summary><p>Settings → Apps → Installed apps → NetCombine → Uninstall, or <code>winget uninstall jaisinghdeol17.NetCombine</code>. The app, shortcuts and routes are removed.</p></details>
         <details><summary>Something isn't working. Where do I get help?</summary><p>Open an issue on <a href="https://github.com/jaisinghdeol17/Net-Combine/issues/new/choose">GitHub</a> and include the relevant lines from <code>%LOCALAPPDATA%\NetCombine\netcombine.log</code>.</p></details>
       </div>
