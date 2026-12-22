@@ -24,15 +24,15 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Assemble site
         run: |
           mkdir -p _site/images _site/fonts
           cp -r site/. _site/
           cp docs/images/*.png _site/images/
-          cp internal/ui/fonts/Inter-Regular.ttf internal/ui/fonts/Inter-SemiBold.ttf internal/ui/fonts/Inter-ExtraBold.ttf _site/fonts/
+          cp rust/assets/fonts/Inter-Regular.ttf rust/assets/fonts/Inter-SemiBold.ttf rust/assets/fonts/Inter-ExtraBold.ttf _site/fonts/
           touch _site/.nojekyll
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
 
   deploy:
     needs: build
@@ -42,4 +42,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

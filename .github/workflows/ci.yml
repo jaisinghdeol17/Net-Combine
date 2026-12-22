@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, rust]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -28,7 +28,7 @@ jobs:
       run:
         working-directory: rust
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Rust
         run: |
@@ -62,7 +62,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
 
       - name: Upload binaries
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: NetCombine${{ matrix.suffix }}-${{ github.sha }}
           path: rust/dist/*.exe
