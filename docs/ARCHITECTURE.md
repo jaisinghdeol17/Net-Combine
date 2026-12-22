@@ -1,6 +1,6 @@
 # Architecture
 
-NetCombine is a single Go executable with no helper processes or services. This document explains
+NetCombine is a single Rust executable with no helper processes or services. This document explains
 how traffic flows through it and where each part lives in the code.
 
 ## Traffic flow
@@ -12,7 +12,7 @@ how traffic flows through it and where each part lives in the code.
  Windows TCP/IP ── routes 0.0.0.0/1 + 128.0.0.0/1 ──► NetCombine virtual adapter (Wintun)
                                                               │ raw IP packets
                                                               ▼
-                                         gVisor TCP/IP stack (inside NetCombine.exe)
+                                         TCP/IP endpoints (inside NetCombine.exe)
                                                               │ one accepted flow per connection
                                                               ▼
                                         Load balancer picks a link (Auto / Equal)
@@ -30,15 +30,15 @@ how traffic flows through it and where each part lives in the code.
    routing intact once the routes are removed. Leftover routes from an earlier session are cleaned
    up whenever combining starts, and by the uninstaller. IPv6 `/1` routes are also captured, and those connections are refused
    immediately so apps fall back to IPv4.
-2. **Terminate.** Packets read from Wintun in batches are injected into a gVisor network stack.
-   A TCP forwarder accepts each new connection, and a UDP forwarder accepts each new flow.
+2. **Terminate.** Packets read from Wintun are sorted by connection. Every TCP connection gets its
+   own small TCP endpoint and task, so all processor cores are used. UDP flows are passed on as they are.
 3. **Balance.** For every new flow the balancer returns an ordered list of candidate links. It
    dials the destination on the first one, falling back to the next (up to three) if that dial
    fails. The outbound socket is pinned to the chosen physical adapter.
-4. **Relay.** Two goroutines copy data in each direction using pooled 128 KB buffers and
-   lock-free atomic byte counters (per adapter and per app).
+4. **Relay.** The connection's task moves data in both directions and counts bytes per adapter and
+   per app with lock-free counters.
 
-## Load balancing (`internal/balancer`)
+## Load balancing (`rust/src/balancer.rs`)
 
 - **Auto**: a link that has not been handed a new flow for a few seconds is served first, so every
   enabled link keeps carrying traffic. Otherwise each new flow goes to the link with the best
@@ -61,36 +61,40 @@ how traffic flows through it and where each part lives in the code.
   round-robin.
 - Switching an adapter off in the UI closes its flows immediately (instant cutover).
 
-## DNS (`internal/engine`, `internal/dnscache`)
+## DNS (`rust/src/relay/dns.rs`, `rust/src/dnscache.rs`)
 
 Queries to any resolver are answered from a local TTL-respecting cache when possible. Otherwise
 the query is sent to Cloudflare and Google over several links at once and the first answer wins.
 
-## Packet engine details (`internal/engine`)
+## Packet engine details (`rust/src/relay`)
 
-- Wintun ring reads and writes are batched, and packets are copied once into gVisor buffers.
-- gVisor TCP is tuned for throughput: SACK, RACK loss detection, CUBIC, `TCP_NODELAY`, receive
-  buffer auto-tuning up to 32 MB.
-- TIME_WAIT is disabled on the internal stack. gVisor only lets a new SYN reuse a TIME_WAIT tuple
-  when a listening socket exists, and NetCombine accepts through a forwarder, so the default 60 s
-  TIME_WAIT made reconnects from reused Windows ports hang. The link to Windows is in-memory, so
-  TIME_WAIT's protection against delayed duplicate packets isn't needed.
-- `BenchmarkTCPDownload` and `BenchmarkTCPConnect` drive real TCP through this whole path with an
-  in-memory TUN device; `TestReconnectSameSourcePort` guards the TIME_WAIT fix.
+- Each TCP connection has its own [smoltcp](https://github.com/smoltcp-rs/smoltcp) endpoint facing
+  Windows with 256 KB of buffer per direction. The real link's own socket does the long-distance
+  buffering, so Windows' TCP tuning applies to it.
+- Data moves straight between the endpoint's buffer and the socket, without extra copies.
+- Windows is only told "connected" once a real link is.
+- `relay_speed` measures this whole path with an in-memory virtual adapter.
 
-## User interface (`internal/ui`)
+## Self-repair and Windows' order (`rust/src/engine.rs`)
 
-- Rendered on the GPU (Direct3D) with [Gio](https://gioui.org/), with a native dark title bar.
-- Frames are only requested while something animates; the engine status is polled twice a second
-  and redraws stop entirely while the window is hidden in the tray.
-- `go test -tags uipreview -run TestRenderPreviews ./internal/ui -args -out=<dir>` renders the
-  real layouts to PNG with sample data (used for the README screenshots).
+- If the virtual adapter stops working or its routes disappear, it is started again within about a
+  second. After 3 repairs in 2 minutes NetCombine stops, so normal internet comes back.
+- While not combining, NetCombine makes sure Windows prefers a wired link that has internet over
+  other links by lowering its interface metric.
+
+## User interface (`rust/src/ui`)
+
+- Laid out with [egui](https://github.com/emilk/egui) and drawn by the processor (`paint.rs`). The
+  window is a few flat shapes and text, and a graphics card would add about 150 MB of driver memory.
+- Only the part that changed is drawn again, and nothing is drawn while the window is hidden.
+- `NETCOMBINE_PREVIEW=<dir> cargo test --lib ui::preview::preview -- --ignored` draws every page to
+  PNG with sample data.
 
 ## Privileges and installation
 
 - `NetCombine.exe` and the installer embed a `requireAdministrator` manifest, so Windows shows the
   UAC prompt at launch. Creating adapters and routes requires administrator rights.
-- The installer (`cmd/installer`) carries a gzipped copy of `NetCombine.exe`, installs it to
+- The installer (`rust/setup`) carries a gzipped copy of `NetCombine.exe`, installs it to
   `C:\Program Files\NetCombine`, creates shortcuts and registers an Apps & Features entry whose
   uninstaller is the same executable.
 - Settings: `%LOCALAPPDATA%\NetCombine\config.json`. Log: `%LOCALAPPDATA%\NetCombine\netcombine.log`.

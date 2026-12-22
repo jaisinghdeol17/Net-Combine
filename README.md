@@ -23,7 +23,7 @@
 Most PCs have more than one way online (a wired connection, Wi-Fi, a phone hotspot) but Windows only uses one at a time. NetCombine spreads your traffic across all of them at once, so downloads, game updates and busy browser tabs can use the bandwidth of every link together.
 
 - **No VPN server, no subscription.** Everything runs locally on your PC; traffic goes straight from each adapter to the internet.
-- **One small native app.** A single ~19 MB Windows executable written in Go. No browser engine, no .NET, no background services.
+- **One small native app.** A single 8 MB Windows executable written in Rust that needs about 15 MB of memory. No browser engine, no .NET, no background services.
 - **Smart balancing.** *Auto* mode measures each link's speed and latency and sends more traffic to the faster one; *Equal* mode splits connections evenly.
 - **Instant failover.** Switch an adapter off and its connections move to the remaining links immediately; an unplugged or dead link is dropped within seconds.
 - **See where your bandwidth goes.** Live per-adapter throughput, traffic share, and the top apps using each link.
@@ -88,12 +88,12 @@ Nothing else needs to be installed: no .NET, Visual C++ runtime or drivers to do
 
 | Option | Description |
 | --- | --- |
-| `-headless` | Run without a window and start combining immediately (Ctrl+C stops and restores routing). |
-| `-cpuprofile <file>` | Record a CPU profile until NetCombine exits, for performance analysis. |
+| `-tray` | Start hidden in the system tray. |
+| `-headless [seconds]` | Run without a window and start combining immediately, for the given time or until it is ended. |
 
 ## How it works
 
-NetCombine adds a virtual network adapter ([Wintun](https://www.wintun.net/), a signed open-source virtual network adapter driver) and points Windows' traffic at it using two `/1` routes. These override the default route without replacing it, so stopping NetCombine instantly restores your normal setup. Packets from the adapter go into a user-space TCP/IP stack ([gVisor](https://gvisor.dev/)) running inside the app. Each new TCP connection or UDP flow is then opened on a real adapter chosen by the load balancer, and data is relayed in both directions.
+NetCombine adds a virtual network adapter ([Wintun](https://www.wintun.net/), a signed open-source virtual network adapter driver) and points Windows' traffic at it using two `/1` routes. These override the default route without replacing it, so stopping NetCombine instantly restores your normal setup. Packets from the adapter go into a user-space TCP/IP stack ([smoltcp](https://github.com/smoltcp-rs/smoltcp)) running inside the app. Each new TCP connection or UDP flow is then opened on a real adapter chosen by the load balancer, and data is relayed in both directions.
 
 DNS is answered locally from a cache and resolved over all links at once (Cloudflare `1.1.1.1` and Google `8.8.8.8`), so the fastest link answers.
 
@@ -133,39 +133,40 @@ Use **Settings → Apps → Installed apps → NetCombine → Uninstall** (or th
 
 ## Building from source
 
-Requires [Go](https://go.dev/dl/) (version in [`go.mod`](go.mod)) on Windows.
+Requires [Rust](https://rustup.rs/) (stable) with the MSVC build tools on Windows.
 
 ```powershell
 git clone https://github.com/jaisinghdeol17/Net-Combine.git
 cd Net-Combine
-.\build.ps1
+rustup target add aarch64-pc-windows-msvc
+.\rust\build.ps1
 ```
 
-`build.ps1` generates the icon and manifest resources, builds the app and installer for both x64 and ARM64 (`NetCombine.exe`, `NetCombine-Setup.exe`, `NetCombine-arm64.exe`, `NetCombine-Setup-arm64.exe`), and runs `go vet` and the unit tests. The x64 build targets baseline x86-64 (`GOAMD64=v1`, so it runs on every 64-bit Intel and AMD CPU); all builds use `-trimpath` and profile-guided optimization (`cmd/netcombine/default.pgo`). CI runs the tests natively on both Windows x64 and Windows ARM64.
+`rust\build.ps1` runs the tests and lints, then builds the app and Setup for both x64 and ARM64 into `rust\dist`. CI runs the tests natively on Windows x64 and Windows ARM64, and there also installs, updates and uninstalls NetCombine.
 
 ### Tests and benchmarks
 
 ```powershell
-go test ./...
-go test ./internal/engine -run '^$' -bench . -benchtime 1000x
+cd rust
+cargo test --workspace
+cargo test --release --lib relay_speed -- --ignored --nocapture
 ```
 
-The engine benchmarks push real TCP traffic through the full packet path using an in-memory virtual adapter, so they need neither administrator rights nor multiple networks.
+The benchmark pushes real TCP traffic through the full packet path using an in-memory virtual adapter, so it needs neither administrator rights nor multiple networks.
 
 ### Project layout
 
 | Path | Contents |
 | --- | --- |
-| `cmd/netcombine` | App entry point |
-| `cmd/installer` | Self-contained installer and uninstaller |
-| `internal/engine` | Packet engine: Wintun ↔ gVisor, TCP/UDP relays, DNS |
-| `internal/balancer` | Link scoring, Auto/Equal scheduling, failover |
-| `internal/netwin` | Windows adapters, routes, Wintun, process lookup |
-| `internal/ui` | Native GPU-rendered interface (Gio) and tray icon |
-| `internal/preflight` | Link health and latency checks |
-| `internal/dnscache` | TTL-aware DNS response cache |
+| `rust/src/engine.rs` | Starts, stops, watches and repairs combining |
+| `rust/src/relay` | Packet engine: TCP, UDP and DNS between the virtual adapter and the real links |
+| `rust/src/balancer.rs` | Link scoring, Auto/Equal scheduling, failover |
+| `rust/src/win` | Windows adapters, routes, Wintun, process lookup, tray |
+| `rust/src/ui` | The window and everything drawn in it |
+| `rust/setup` | Self-contained installer and uninstaller |
 | `site` | Project website, published to GitHub Pages by `.github/workflows/pages.yml` |
 | `packaging/winget` | winget package manifests |
+| `cmd`, `internal` | The earlier version in Go (up to 1.0.2), kept for reference |
 
 ## Contributing
 

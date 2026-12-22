@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-22
+
 ### Changed
 - **NetCombine is rewritten in Rust.** It looks and works the same and keeps your settings, with
   smaller downloads.
@@ -19,6 +21,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 - If the virtual adapter stops working while combining, NetCombine starts it again within about a
   second. If it keeps failing, NetCombine stops and normal internet comes back.
+- A press on a button or switch is no longer lost if the mouse moves at the same moment.
 - Slow replies are no longer cut off after 5 seconds.
 
 ## [1.0.2] - 2026-12-13
@@ -98,7 +101,8 @@ First public release.
 - Reconnects from a reused Windows source port to the same server could hang for up to 60 seconds
   because the engine's TCP stack held the old connection in TIME_WAIT.
 
-[Unreleased]: https://github.com/jaisinghdeol17/Net-Combine/compare/v1.0.2...HEAD
+[Unreleased]: https://github.com/jaisinghdeol17/Net-Combine/compare/v1.0.3...HEAD
+[1.0.3]: https://github.com/jaisinghdeol17/Net-Combine/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/jaisinghdeol17/Net-Combine/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/jaisinghdeol17/Net-Combine/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/jaisinghdeol17/Net-Combine/releases/tag/v1.0.0

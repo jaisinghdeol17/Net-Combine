@@ -8,7 +8,6 @@
 
 ## Checklist
 
-- [ ] `go vet ./...` and `go test ./...` pass
-- [ ] `gofmt` is clean for the files I touched
+- [ ] `cargo test --workspace` and `cargo clippy --workspace --all-targets -- -D warnings` pass
 - [ ] User-visible changes are noted in `CHANGELOG.md` under **Unreleased**
 - [ ] Docs updated if behaviour changed

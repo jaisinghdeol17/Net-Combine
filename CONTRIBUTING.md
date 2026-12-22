@@ -14,21 +14,22 @@ all welcome.
 
 ## Development setup
 
-You need Windows 10/11 (x64 or ARM64), [Go](https://go.dev/dl/) at the version in `go.mod`, and Git.
+You need Windows 10/11 (x64 or ARM64), stable [Rust](https://rustup.rs/) with the MSVC build tools, and Git.
 
 ```powershell
 git clone https://github.com/jaisinghdeol17/Net-Combine.git
 cd Net-Combine
-.\build.ps1          # resources, app, installer, go vet, tests
+rustup target add aarch64-pc-windows-msvc
+.\rust\build.ps1     # tests, lints, app and Setup for x64 and ARM64
 ```
 
 Running the app needs administrator rights (UAC prompt) and at least two connections. Most of the
 engine can be tested without either:
 
 ```powershell
-go test ./...                                                     # unit and end-to-end tests
-go test ./internal/engine -run '^$' -bench . -benchtime 1000x     # throughput benchmarks
-go test -tags uipreview -run TestRenderPreviews ./internal/ui -args -out=preview   # UI screenshots
+cd rust
+cargo test --workspace                                             # unit and end-to-end tests
+cargo test --release --lib relay_speed -- --ignored --nocapture    # throughput benchmark
 ```
 
 ## Pull requests
@@ -37,22 +38,19 @@ go test -tags uipreview -run TestRenderPreviews ./internal/ui -args -out=preview
 2. Keep each pull request focused on one change.
 3. Add or update tests for behaviour changes. Engine changes should keep the benchmarks green and
    not regress throughput.
-4. Make sure `gofmt -l .` prints nothing for files you touched, and `go vet ./...` and
-   `go test ./...` pass.
+4. Make sure `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` pass.
 5. Update `CHANGELOG.md` under **Unreleased** for user-visible changes.
 6. Describe *what* changed and *why* in the pull request, and how you tested it.
 
 ### Code style
 
-- Standard Go formatting (`gofmt`) and idiomatic Go.
-- No cgo: the app must keep building with `CGO_ENABLED=0`.
-- Avoid allocations and locks on the per-packet and per-byte paths in `internal/engine`.
-- Windows-only code goes in `_windows.go` files or packages that are clearly Windows-specific.
+- Idiomatic Rust without warnings. Every `unsafe` block says why it is sound.
+- Avoid allocations and locks on the per-packet and per-byte paths in `rust/src/relay`.
+- Calls into Windows go in `rust/src/win`.
 
 ## Releases
 
-Maintainers bump `AppVersion` in `internal/installer/install.go` and the manifest version in
-`internal/logo/logo.go`, update `CHANGELOG.md`, run `build.ps1`, tag `vX.Y.Z`, and attach
+Maintainers bump the version in `rust/Cargo.toml`, update `CHANGELOG.md`, run `rust\build.ps1`, tag `vX.Y.Z`, and attach
 `NetCombine-Setup.exe`, `NetCombine.exe`, `NetCombine-Setup-arm64.exe` and `NetCombine-arm64.exe` with
 their SHA-256 checksums to a GitHub release. Then copy `packaging/winget/manifests/.../<old version>` to the new
 version, update `PackageVersion`, the installer URLs and SHA-256 hashes, check it with
