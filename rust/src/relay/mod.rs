@@ -246,6 +246,9 @@ impl Relay {
         // The slot counts this connection against its link until it is really open.
         let (links, _slot) = bal.select_for_dial();
         let tries = links.len().min(3);
+        // A failure only counts against a link once another link gets through. If none does, the
+        // server is the problem.
+        let mut failed: Vec<(u32, String)> = Vec::new();
         let timeout = Duration::from_millis(if tries > 1 { 1500 } else { 4000 });
         for link in links.into_iter().take(tries) {
             let (index, name) = (link.if_index, link.name.clone());
@@ -261,12 +264,17 @@ impl Relay {
             match dialed {
                 Ok(conn) => {
                     let Some(guard) = self.count(index) else { continue };
+                    for (i, why) in failed {
+                        bal.dial_failed(i, &why, false);
+                    }
                     return Some(Dialed { conn, flow: self.parts.apps.flow(proto, src, index, guard), cut });
                 }
                 Err(e) => {
-                    bal.dial_failed(index, &e.to_string(), e.address_gone);
                     if e.address_gone {
+                        bal.dial_failed(index, &e.to_string(), true);
                         self.parts.events.link_lost();
+                    } else {
+                        failed.push((index, e.to_string()));
                     }
                     if self.failures_logged.fetch_add(1, Ordering::Relaxed) < 5 {
                         self.parts.events.log("warn", format!("{proto} dial failed on {name} -> {dst}: {e}"));

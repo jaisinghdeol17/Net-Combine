@@ -5,11 +5,11 @@ use crate::config;
 use crate::dnscache::Cache;
 use crate::log::{Entry, Log};
 use crate::measure;
-use crate::model::{AdapterInfo, AppConfig, DEFAULT_DNS, Mode};
+use crate::model::{AdapterInfo, AppConfig, DEFAULT_DNS, Mode, ethernet_to_put_first};
 use crate::relay::{Events, Links, Parts, Relay, Sink};
 use crate::win::wintun::{self, ADAPTER_ID, Adapter, Session};
 use crate::win::{TUNNEL_NAME, adapters, nla, routes, sys};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::net::Ipv4Addr;
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
@@ -27,6 +27,9 @@ const MEASURE_ATTEMPTS: u32 = 3;
 const MEASURE_RETRY: Duration = Duration::from_secs(20);
 /// How long a measured speed is reused, so stopping and starting again costs no mobile data.
 const MEASURE_REUSE: Duration = Duration::from_secs(30 * 60);
+/// An adapter that fails more often than this in a short time is left off.
+const MAX_REPAIRS: usize = 3;
+const REPAIR_SPAN: Duration = Duration::from_secs(120);
 const TOP_APPS: usize = 3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -95,6 +98,12 @@ struct Shared {
     state: Mutex<State>,
     /// When each link was last measured, and its speed in Mbps.
     speeds: Mutex<HashMap<LinkKey, (Instant, f64)>>,
+    /// The steps of the current start and when each began.
+    stages: Mutex<Vec<(&'static str, Instant)>>,
+    /// When the virtual adapter was started again after a failure.
+    repairs: Mutex<Vec<Instant>>,
+    /// Links already put first in Windows, with the metric they had to beat.
+    reordered: Mutex<HashSet<(u32, u32)>>,
     elevated: bool,
 }
 
@@ -126,6 +135,9 @@ impl Engine {
             config: Mutex::new(config),
             state: Mutex::new(State { phase: Phase::Stopped, last_error: String::new() }),
             speeds: Mutex::default(),
+            stages: Mutex::default(),
+            repairs: Mutex::default(),
+            reordered: Mutex::default(),
             elevated: sys::is_elevated(),
         });
         if let Err(e) = wintun::ready() {
@@ -180,8 +192,13 @@ impl Engine {
             return Ok(());
         }
         let r = self.start_locked(&mut tunnel);
+        self.finish_start(&r);
+        r
+    }
+
+    fn finish_start(&self, r: &Result<(), String>) {
         let mut st = self.shared.state.lock().unwrap();
-        match &r {
+        match r {
             Ok(()) => st.phase = Phase::Running(Instant::now()),
             Err(e) => {
                 st.phase = Phase::Stopped;
@@ -189,7 +206,6 @@ impl Engine {
                 self.shared.log.add("error", e.clone());
             }
         }
-        r
     }
 
     fn start_locked(&self, tunnel: &mut Tunnel) -> Result<(), String> {
@@ -198,6 +214,7 @@ impl Engine {
             return Err("administrator privileges are required to create the Wintun virtual adapter".into());
         }
         s.state.lock().unwrap().last_error.clear();
+        s.stages.lock().unwrap().clear();
         s.stage("Checking this PC...");
         sys::check_supported_pc()?;
         wintun::ready().map_err(|e| format!("Wintun load failed: {e}"))?;
@@ -264,7 +281,7 @@ impl Engine {
             self.runtime().spawn(measure_links(s.clone(), links));
         }
         let mode = s.balancer.mode();
-        s.log.add("info", format!("Combining started on {TUNNEL_NAME} (mode: {mode:?})"));
+        s.log.add("info", format!("Combining started on {TUNNEL_NAME} (mode: {mode:?}) in {}", s.start_times()));
         Ok(())
     }
 
@@ -296,6 +313,31 @@ impl Engine {
         nla::remove_profiles(false);
         sys::set_high_priority(false);
         self.shared.apps.reset();
+    }
+
+    /// Starts combining again if the virtual adapter stopped working, for example because it was
+    /// switched off in Windows. Otherwise Windows would send traffic nowhere. Call it regularly.
+    pub fn repair(&self) {
+        let Ok(mut tunnel) = self.tunnel.try_lock() else { return };
+        if tunnel.running.as_ref().is_none_or(|r| !r.reader.is_finished() && routes::active(r.luid)) {
+            return;
+        }
+        let s = &self.shared;
+        let again = {
+            let mut r = s.repairs.lock().unwrap();
+            r.retain(|t| t.elapsed() < REPAIR_SPAN);
+            r.push(Instant::now());
+            r.len() <= MAX_REPAIRS
+        };
+        self.stop_locked(&mut tunnel);
+        let result = if again {
+            s.log.add("warn", "The virtual adapter stopped working; starting it again.");
+            tunnel.adapter = None;
+            self.start_locked(&mut tunnel)
+        } else {
+            Err("The virtual adapter keeps stopping. Normal internet is back; press GO to try again.".into())
+        };
+        self.finish_start(&result);
     }
 
     pub fn set_mode(&self, mode: Mode) {
@@ -345,7 +387,19 @@ impl Drop for Engine {
 
 impl Shared {
     fn stage(&self, what: &'static str) {
+        self.stages.lock().unwrap().push((what, Instant::now()));
         self.state.lock().unwrap().phase = Phase::Starting(what);
+    }
+
+    /// How long starting took and which step took longest, to explain slow starts.
+    fn start_times(&self) -> String {
+        let stages = self.stages.lock().unwrap();
+        let Some((_, began)) = stages.first() else { return String::new() };
+        let ends = stages.iter().skip(1).map(|s| s.1).chain([Instant::now()]);
+        let slowest = stages.iter().zip(ends).map(|((what, at), end)| (end - *at, *what)).max();
+        let (took, what) = slowest.expect("there is a first step");
+        let what = what.trim_end_matches('.');
+        format!("{:.1} s (longest: {what}, {:.1} s)", began.elapsed().as_secs_f64(), took.as_secs_f64())
     }
 
     fn running(&self) -> bool {
@@ -420,7 +474,10 @@ async fn watch_links(s: Arc<Shared>) {
             () = s.rescan.notified() => scan_away(&s).await,
             _ = probe.tick() => {
                 let s = s.clone();
-                tokio::spawn(async move { probe_all(&s).await });
+                tokio::spawn(async move {
+                    probe_all(&s).await;
+                    let _ = tokio::task::spawn_blocking(move || put_ethernet_first(&s)).await;
+                });
             }
         }
     }
@@ -430,6 +487,31 @@ async fn watch_links(s: Arc<Shared>) {
 async fn scan_away(s: &Arc<Shared>) {
     let s = s.clone();
     let _ = tokio::task::spawn_blocking(move || s.scan()).await;
+}
+
+/// While NetCombine is off, Windows picks the link itself. Puts a wired link with internet first.
+fn put_ethernet_first(s: &Shared) {
+    // Held for the whole change, so two checks never do it twice.
+    let mut tried = s.reordered.lock().unwrap();
+    if !s.elevated || s.state.lock().unwrap().phase != Phase::Stopped {
+        return;
+    }
+    let links = s.balancer.snapshot().adapters;
+    let Some(e) = ethernet_to_put_first(&links) else { return };
+    let rivals = links.iter().filter(|l| l.info.if_index != e.if_index && l.info.usable());
+    let best = rivals.map(|l| l.info.metric).min().unwrap_or(u32::MAX);
+    // If Windows or another program insists on its own order, don't fight over it.
+    if !tried.insert((e.if_index, best)) {
+        return;
+    }
+    let name = &e.name;
+    match routes::put_first(e.if_index, e.luid, best) {
+        Ok(()) => {
+            s.scan();
+            s.log.add("info", format!("{name} is now Windows' first choice while NetCombine is off."));
+        }
+        Err(why) => s.log.add("warn", format!("{name} couldn't be made Windows' first choice: {why}")),
+    }
 }
 
 async fn probe_all(s: &Arc<Shared>) {

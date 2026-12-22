@@ -264,6 +264,43 @@ fn a_refused_connection_fails_at_once() {
     let h = w.connect(dead, 5000);
     w.until("refusal", 6, |w| w.socket(h).state() == State::Closed);
     w.no_flows_left(2);
+    let link = &w.card.relay.parts.balancer.snapshot().adapters[0];
+    assert_eq!(link.failed_conns, 0, "a server that refuses is not the link's fault");
+}
+
+#[test]
+fn a_link_that_fails_where_another_works_is_blamed() {
+    let w = Windows::new();
+    let relay = w.card.relay.clone();
+    let bal = &relay.parts.balancer;
+    let link = |if_index, ip: [u8; 4]| AdapterInfo {
+        if_index,
+        name: format!("Link {if_index}"),
+        ipv4: Some(ip.into()),
+        gateway: Some(ip.into()),
+        up: true,
+        ..Default::default()
+    };
+    bal.sync_adapters(vec![link(LINK, [127, 0, 0, 1]), link(LINK + 1, [127, 0, 0, 2])]);
+    bal.set_health(LINK, Ok(1));
+    bal.set_health(LINK + 1, Ok(1));
+    let src = "10.99.0.1:1".parse().unwrap();
+    let dst = "10.99.0.2:80".parse().unwrap();
+    let opened = w._rt.block_on(async {
+        let mut on = Vec::new();
+        for _ in 0..4 {
+            let d = relay.dial(crate::apps::Proto::Tcp, src, dst, |l: AdapterInfo, _| async move {
+                if l.if_index == LINK { Ok(l.if_index) } else {
+                    Err(crate::win::socket::DialError { source: std::io::ErrorKind::TimedOut.into(), address_gone: false })
+                }
+            });
+            on.push(d.await.map(|d| d.conn));
+        }
+        on
+    });
+    assert_eq!(opened, [Some(LINK); 4], "every connection falls over to the working link");
+    let failed: Vec<_> = bal.snapshot().adapters.iter().map(|a| a.failed_conns).collect();
+    assert!(failed[0] == 0 && failed[1] > 0, "{failed:?}");
 }
 
 #[test]

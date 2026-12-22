@@ -6,6 +6,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+- **NetCombine is rewritten in Rust.** It looks and works the same and keeps your settings, with
+  smaller downloads.
+- Ethernet becomes Windows' first choice automatically. While NetCombine isn't combining, it checks
+  the order Windows uses and corrects it if another link comes before a wired one that has internet.
+  It needs administrator rights, and Windows remembers the change.
+- A website that is down no longer counts against your links, only a link that fails where another
+  one works.
+
+### Fixed
+- If the virtual adapter stops working while combining, NetCombine starts it again within about a
+  second. If it keeps failing, NetCombine stops and normal internet comes back.
+- Slow replies are no longer cut off after 5 seconds.
+
 ## [1.0.2] - 2026-12-13
 
 ### Changed

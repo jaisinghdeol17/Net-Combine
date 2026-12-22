@@ -41,12 +41,15 @@ pub fn list() -> io::Result<Vec<AdapterInfo>> {
         }
     }
 
-    let mut out = Vec::new();
+    let routes = super::routes::default_route_metrics();
+    let mut out: Vec<AdapterInfo> = Vec::new();
     let mut next: *const IP_ADAPTER_ADDRESSES_LH = buf.as_ptr().cast();
     // SAFETY: Windows filled `buf` with a linked list whose pointers all point into it.
     while let Some(a) = unsafe { next.as_ref() } {
         next = a.Next;
-        if let Some(info) = unsafe { describe(a) } {
+        if let Some(mut info) = unsafe { describe(a) } {
+            // Windows adds both numbers up.
+            info.metric += routes.iter().find(|r| r.0 == info.luid).map_or(0, |r| r.1);
             out.push(info);
         }
     }
@@ -98,6 +101,7 @@ unsafe fn describe(a: &IP_ADAPTER_ADDRESSES_LH) -> Option<AdapterInfo> {
             gateway: Some(gateway?),
             dns_servers,
             link_mbps: bps.unwrap_or(0) / 1_000_000,
+            metric: a.Ipv4Metric,
             up: a.OperStatus == IfOperStatusUp,
         })
     }

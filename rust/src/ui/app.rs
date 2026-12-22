@@ -118,6 +118,9 @@ impl eframe::App for Main {
 
     fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
         if self.shared.hidden.load(Ordering::Relaxed) {
+            if !self.shared.window.get().is_some_and(|w| w.visible()) {
+                return; // nobody can see it
+            }
             // The library shows every new window by itself, also one that starts in the tray.
             ui.send_viewport_cmd(ViewportCommand::Visible(false));
         }
@@ -154,6 +157,13 @@ impl Shared {
         background(move || {
             s.autostart.store(autostart::enabled(), Ordering::Relaxed);
             s.check_for_update();
+        });
+        let s = self.clone();
+        background(move || {
+            while !s.quitting.load(Ordering::Relaxed) {
+                thread::sleep(REFRESH);
+                s.engine.repair();
+            }
         });
         background(move || {
             while !self.quitting.load(Ordering::Relaxed) {

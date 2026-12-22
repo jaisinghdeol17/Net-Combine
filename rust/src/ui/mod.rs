@@ -117,7 +117,7 @@ impl Motion {
         let v = self.values.entry(Id::unique(id)).or_insert(target);
         if *v != target {
             *v += (target - *v) * (1.0 - (-self.step / time).exp());
-            if (target - *v).abs() <= 0.001 * target.abs().max(1.0) {
+            if (target - *v).abs() <= 0.004 * target.abs().max(1.0) {
                 *v = target;
             } else {
                 self.moving = true;

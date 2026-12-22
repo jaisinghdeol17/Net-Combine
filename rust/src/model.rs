@@ -50,6 +50,8 @@ pub struct AdapterInfo {
     pub gateway: Option<Ipv4Addr>,
     pub dns_servers: Vec<Ipv4Addr>,
     pub link_mbps: u64,
+    /// Windows' own order when NetCombine is off: the lowest number is used first.
+    pub metric: u32,
     pub up: bool,
 }
 
@@ -63,6 +65,16 @@ impl AdapterInfo {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AdapterConfig {
     pub enabled: bool,
+}
+
+/// The wired link Windows should use first but does not, if there is one.
+pub fn ethernet_to_put_first(links: &[AdapterState]) -> Option<&AdapterInfo> {
+    let usable = || links.iter().filter(|l| l.info.usable());
+    let wired = |l: &&AdapterState| l.info.kind == AdapterKind::Ethernet;
+    // Only one that has internet: putting a dead link first would take the PC offline.
+    let best = usable().filter(wired).filter(|l| l.healthy).min_by_key(|l| l.info.metric)?;
+    let beaten = usable().filter(|l| !wired(l)).any(|l| l.info.metric <= best.info.metric);
+    beaten.then_some(&best.info)
 }
 
 #[derive(Clone, Debug, Default)]
@@ -113,5 +125,30 @@ impl Default for AppConfig {
             dns_servers: DEFAULT_DNS.map(String::from).to_vec(),
             adapters: BTreeMap::new(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn link(kind: AdapterKind, metric: u32, healthy: bool) -> AdapterState {
+        let ip = Some(Ipv4Addr::LOCALHOST);
+        let info = AdapterInfo { if_index: metric, kind, metric, up: true, ipv4: ip, gateway: ip, ..Default::default() };
+        AdapterState { info, healthy, ..Default::default() }
+    }
+
+    #[test]
+    fn suggests_ethernet_only_when_another_link_comes_first() {
+        use AdapterKind::*;
+        let first = |l: &[AdapterState]| ethernet_to_put_first(l).map(|i| i.metric);
+        assert_eq!(first(&[link(Ethernet, 25, true), link(WiFi, 50, true)]), None);
+        assert_eq!(first(&[link(Ethernet, 55, true), link(WiFi, 50, true)]), Some(55));
+        assert_eq!(first(&[link(Ethernet, 55, true), link(Cellular, 25, true)]), Some(55));
+        assert_eq!(first(&[link(Ethernet, 25, true), link(WiFi, 25, true)]), Some(25), "a tie is up to chance");
+        assert_eq!(first(&[link(Ethernet, 55, false), link(WiFi, 50, true)]), None, "Ethernet has no internet");
+        assert_eq!(first(&[link(Ethernet, 55, true), link(Ethernet, 20, true), link(WiFi, 50, true)]), None);
+        assert_eq!(first(&[link(Ethernet, 55, true)]), None);
+        assert_eq!(first(&[link(WiFi, 50, true)]), None);
     }
 }

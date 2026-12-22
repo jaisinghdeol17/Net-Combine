@@ -1,7 +1,8 @@
 //! One running copy at a time, and showing or hiding its window.
 use super::wide;
 use std::ptr;
-use windows_sys::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, HWND, LocalFree};
+use std::time::{Duration, Instant};
+use windows_sys::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, HWND, LocalFree, WAIT_OBJECT_0};
 use windows_sys::Win32::Graphics::Dwm::{
     DWMWA_CLOAK, DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute,
 };
@@ -10,13 +11,14 @@ use windows_sys::Win32::Security::Authorization::{
 };
 use windows_sys::Win32::Security::SECURITY_ATTRIBUTES;
 use windows_sys::Win32::System::Threading::{
-    CreateEventW, CreateMutexW, EVENT_MODIFY_STATE, INFINITE, OpenEventW, SetEvent, WaitForSingleObject,
+    CreateEventW, CreateMutexW, EVENT_MODIFY_STATE, INFINITE, OpenEventW, SYNCHRONIZATION_SYNCHRONIZE, SetEvent, WaitForSingleObject,
 };
-use windows_sys::Win32::UI::WindowsAndMessaging::{
-    ASFW_ANY, AllowSetForegroundWindow};
+use windows_sys::Win32::UI::WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow, IsWindowVisible};
 
 const MUTEX: &str = r"Local\NetCombine_SingleInstance_v1";
 const EVENT: &str = r"Local\NetCombine_WakeWindow_v1";
+/// How long a copy may take to end.
+const ENDING: Duration = Duration::from_secs(4);
 
 /// Marks this copy as the running one until released.
 pub struct Instance {
@@ -31,7 +33,19 @@ unsafe impl Sync for Instance {}
 impl Instance {
     /// Returns `None` if NetCombine already runs, after asking that copy to show its window.
     pub fn acquire() -> Option<Self> {
-        Self::named(MUTEX, EVENT)
+        Self::wait_or_take(MUTEX, EVENT)
+    }
+
+    /// A copy that is just ending still holds the name for a moment, but no longer answers. Then
+    /// this one waits for it to be gone instead of ending too.
+    fn wait_or_take(mutex: &str, event: &str) -> Option<Self> {
+        let limit = Instant::now() + ENDING;
+        loop {
+            let me = Self::named(mutex, event);
+            if me.is_some() || !unanswered(event) || Instant::now() > limit {
+                return me;
+            }
+        }
     }
 
     fn named(mutex: &str, event: &str) -> Option<Self> {
@@ -85,6 +99,22 @@ impl Instance {
     }
 }
 
+/// Whether a copy asked to show its window did not react.
+fn unanswered(event: &str) -> bool {
+    std::thread::sleep(Duration::from_millis(100));
+    let e = wide(event);
+    // SAFETY: the name is NUL-terminated and the handle is closed after its only use.
+    unsafe {
+        let other = OpenEventW(SYNCHRONIZATION_SYNCHRONIZE, 0, e.as_ptr());
+        // No event any more: that copy has just gone.
+        let open = other.is_null() || WaitForSingleObject(other, 0) == WAIT_OBJECT_0;
+        if !other.is_null() {
+            CloseHandle(other);
+        }
+        open
+    }
+}
+
 /// A window handle that can be kept anywhere. Zero means no window yet.
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub struct Window(pub isize);
@@ -99,6 +129,11 @@ impl Window {
     /// Keeps the window off the screen even while it counts as shown.
     pub fn cloak(self, on: bool) {
         self.set(DWMWA_CLOAK, i32::from(on));
+    }
+
+    pub fn visible(self) -> bool {
+        // SAFETY: a window that is gone counts as not visible.
+        unsafe { IsWindowVisible(self.0 as HWND) != 0 }
     }
 
     fn set(self, what: i32, value: i32) {
@@ -120,5 +155,31 @@ mod tests {
         assert!(first.wait_for_wake());
         first.release();
         assert!(Instance::named(&m, &e).is_some());
+    }
+
+    #[test]
+    fn starting_while_the_previous_copy_ends_still_opens() {
+        let id = std::process::id();
+        let (m, e) = (format!(r"Local\NetCombine_Test_M2{id}"), format!(r"Local\NetCombine_Test_E2{id}"));
+        let ending = Instance::named(&m, &e).unwrap();
+        // It no longer waits to be woken, and lets go a little later.
+        let t = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(400));
+            ending.release();
+        });
+        assert!(Instance::wait_or_take(&m, &e).is_some());
+        t.join().unwrap();
+    }
+
+    #[test]
+    fn a_copy_that_answers_stays_the_only_one() {
+        let id = std::process::id();
+        let (m, e) = (format!(r"Local\NetCombine_Test_M3{id}"), format!(r"Local\NetCombine_Test_E3{id}"));
+        let first = std::sync::Arc::new(Instance::named(&m, &e).unwrap());
+        let f = first.clone();
+        std::thread::spawn(move || while f.wait_for_wake() {});
+        let t = Instant::now();
+        assert!(Instance::wait_or_take(&m, &e).is_none());
+        assert!(t.elapsed() < Duration::from_secs(1));
     }
 }

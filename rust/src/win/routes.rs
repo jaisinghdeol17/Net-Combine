@@ -3,7 +3,7 @@
 //! Two half-internet (`/1`) routes beat every adapter's default route without replacing it, so
 //! removing them restores normal internet at once. Only NetCombine's own adapter is changed.
 use super::{TUNNEL_IP, TUNNEL_MTU, TUNNEL_NAME, TUNNEL_PREFIX, check, wide};
-use std::io::Result;
+use std::io::{Error, Result};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 use std::ptr;
 use windows_sys::Win32::Foundation::{ERROR_NOT_FOUND, ERROR_OBJECT_ALREADY_EXISTS};
@@ -158,6 +158,12 @@ pub fn remove(luid: u64) {
     }
 }
 
+/// Whether both routes for normal (IPv4) internet still point at the adapter.
+pub fn active(luid: u64) -> bool {
+    // SAFETY: Windows filled in the family of every row.
+    half_routes(luid).iter().filter(|r| unsafe { r.DestinationPrefix.Prefix.si_family } == AF_INET).count() == 2
+}
+
 /// Removes routes left behind by a crash, if the adapter still exists.
 pub fn remove_stale() {
     let name = wide(TUNNEL_NAME);
@@ -170,22 +176,45 @@ pub fn remove_stale() {
     }
 }
 
+/// Makes Windows prefer one adapter over routes with metric `others` while NetCombine is off.
+/// Windows remembers this.
+pub fn put_first(if_index: u32, luid: u64, others: u32) -> Result<()> {
+    let route = default_route_metrics().iter().find(|r| r.0 == luid).map_or(0, |r| r.1);
+    let metric = others.saturating_sub(route + 1).clamp(1, 10);
+    let (which, metric) = (format!("interface={if_index}"), format!("metric={metric}"));
+    let args = ["interface", "ipv4", "set", "interface", &which, &metric, "store=persistent"];
+    let out = super::sys::run_hidden("netsh.exe", &args)?;
+    if out.status.success() { Ok(()) } else { Err(Error::other(String::from_utf8_lossy(&out.stdout).trim())) }
+}
+
+/// Adapter and lowest metric of every IPv4 default route.
+pub fn default_route_metrics() -> Vec<(u64, u32)> {
+    let mut out: Vec<_> = table(AF_INET, |r| r.DestinationPrefix.PrefixLength == 0)
+        .iter()
+        // SAFETY: as in `half_routes`.
+        .map(|r| (unsafe { r.InterfaceLuid.Value }, r.Metric))
+        .collect();
+    out.sort_unstable();
+    out
+}
+
 /// The `/1` routes that belong to one adapter.
 fn half_routes(luid: u64) -> Vec<MIB_IPFORWARD_ROW2> {
+    // SAFETY: `Value` covers the whole union.
+    table(AF_UNSPEC, |r| unsafe { r.InterfaceLuid.Value } == luid && r.DestinationPrefix.PrefixLength == 1)
+}
+
+fn table(family: ADDRESS_FAMILY, wanted: impl Fn(&MIB_IPFORWARD_ROW2) -> bool) -> Vec<MIB_IPFORWARD_ROW2> {
     let mut table: *mut MIB_IPFORWARD_TABLE2 = ptr::null_mut();
     // SAFETY: on success the table holds `NumEntries` rows until freed.
     unsafe {
-        let code = GetIpForwardTable2(AF_UNSPEC, &mut table);
+        let code = GetIpForwardTable2(family, &mut table);
         if code != 0 {
             debug_assert_eq!(code, ERROR_NOT_FOUND);
             return Vec::new();
         }
-        let rows = std::slice::from_raw_parts((&raw const (*table).Table).cast(), (*table).NumEntries as usize);
-        let out = rows
-            .iter()
-            .filter(|r: &&MIB_IPFORWARD_ROW2| r.InterfaceLuid.Value == luid && r.DestinationPrefix.PrefixLength == 1)
-            .copied()
-            .collect();
+        let rows: &[MIB_IPFORWARD_ROW2] = std::slice::from_raw_parts((&raw const (*table).Table).cast(), (*table).NumEntries as usize);
+        let out = rows.iter().filter(|r| wanted(r)).copied().collect();
         FreeMibTable(table.cast());
         out
     }

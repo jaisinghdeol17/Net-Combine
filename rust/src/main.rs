@@ -32,6 +32,7 @@ fn headless(secs: Option<u64>) {
     }
     for _ in 0..secs.unwrap_or(u64::MAX) {
         std::thread::sleep(Duration::from_secs(1));
+        engine.repair();
         let s = engine.status();
         if secs.is_none() || !matches!(s.phase, Phase::Running(_)) {
             continue;

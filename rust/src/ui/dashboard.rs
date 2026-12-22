@@ -113,12 +113,10 @@ pub fn draw(ui: &mut Ui, m: &Model, memory: &mut Memory) -> Option<Action> {
             s.elevated && (s.links.active_links > 0 || m.connecting)
         }
     };
-    let moving = memory.motion.moving;
-    let (focused, visible) = ui.input(|i| (i.focused, i.viewport().visible() != Some(false)));
-    if moving || (animated && focused) {
-        ui.request_repaint();
-    } else if animated && visible {
-        // Nobody is looking closely: half the work.
+    if memory.motion.moving {
+        // 60 a second is smooth; a fast screen would otherwise double or triple the work.
+        ui.request_repaint_after(Duration::from_millis(16));
+    } else if animated {
         ui.request_repaint_after(Duration::from_millis(33));
     }
     action
@@ -466,7 +464,7 @@ fn link_card(cv: &mut Canvas, r: Rect, a: &AdapterState, enabled: bool) -> Optio
     let live = enabled && a.healthy;
     let accent = kind_colour(a.info.kind);
     let lit = cv.motion.to(("lit", id), f64::from(u8::from(live)), 0.12);
-    let share = cv.motion.to(("share", id), if enabled { a.effective_share } else { 0.0 }, 0.28);
+    let share = cv.motion.to(("share", id), if enabled { a.effective_share } else { 0.0 }, 0.16);
     let fill = if enabled { SURFACE } else { DISABLED };
     let plain = over(WHITE, LINE, fill);
     cv.card(r, 13, fill, Some(mix(plain, over(accent, 0.35, BG), lit)));
