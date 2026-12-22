@@ -1,0 +1,3 @@
+# Puts Microsoft's runtime inside the program, so it starts on a PC without the Visual C++ package.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]

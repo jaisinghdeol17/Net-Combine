@@ -39,6 +39,7 @@ pub enum Phase {
 }
 
 /// Everything the window shows.
+#[derive(Clone)]
 pub struct Status {
     pub phase: Phase,
     pub elevated: bool,

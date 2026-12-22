@@ -4,8 +4,9 @@ use std::io;
 use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 use std::process::{Command, Output};
-use windows_sys::Win32::Foundation::{CloseHandle, SYSTEMTIME};
-use windows_sys::Win32::Security::{GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation};
+use windows_sys::Win32::Foundation::{CloseHandle, LocalFree, SYSTEMTIME};
+use windows_sys::Win32::Security::Authorization::ConvertSidToStringSidW;
+use windows_sys::Win32::Security::{GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TOKEN_USER, TokenElevation, TokenUser};
 use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
 use windows_sys::Win32::System::SystemInformation::{GetLocalTime, GetSystemDirectoryW};
 use windows_sys::Win32::System::SystemInformation::{
@@ -15,6 +16,9 @@ use windows_sys::Win32::System::Threading::{
     CREATE_NO_WINDOW, GetCurrentProcess, HIGH_PRIORITY_CLASS, IsWow64Process2, NORMAL_PRIORITY_CLASS,
     OpenProcessToken, SetPriorityClass,
 };
+
+use windows_sys::Win32::UI::Shell::ShellExecuteW;
+use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
 pub const RELEASES_URL: &str = "https://github.com/jaisinghdeol17/Net-Combine/releases/latest";
 
@@ -103,6 +107,43 @@ pub fn system_tool(name: &str) -> PathBuf {
 /// Runs a Windows tool without showing a console window.
 pub fn run_hidden(tool: &str, args: &[&str]) -> io::Result<Output> {
     Command::new(system_tool(tool)).args(args).creation_flags(CREATE_NO_WINDOW).output()
+}
+
+/// The signed-in user's security identifier, such as `S-1-5-21-...`.
+pub fn current_user_sid() -> io::Result<String> {
+    // SAFETY: the token is closed, the string freed, and the buffer aligned for TOKEN_USER.
+    unsafe {
+        let mut token = std::ptr::null_mut();
+        if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        let mut buf = [0u64; 32];
+        let mut len = 0;
+        let size = size_of_val(&buf) as u32;
+        let ok = GetTokenInformation(token, TokenUser, buf.as_mut_ptr().cast(), size, &mut len);
+        CloseHandle(token);
+        let user = &*buf.as_ptr().cast::<TOKEN_USER>();
+        let mut text = std::ptr::null_mut();
+        if ok == 0 || ConvertSidToStringSidW(user.User.Sid, &mut text) == 0 {
+            return Err(io::Error::last_os_error());
+        }
+        let n = (0..).take_while(|i| *text.add(*i) != 0).count();
+        let s = String::from_utf16_lossy(std::slice::from_raw_parts(text, n));
+        LocalFree(text.cast());
+        Ok(s)
+    }
+}
+
+/// Starts this program again as administrator. Windows asks the user first.
+pub fn relaunch_elevated() -> io::Result<()> {
+    let exe = wide(&std::env::current_exe()?.to_string_lossy());
+    let args = wide(&std::env::args().skip(1).collect::<Vec<_>>().join(" "));
+    let verb = wide("runas");
+    let none = std::ptr::null_mut();
+    // SAFETY: all strings are NUL-terminated and outlive the call.
+    let r = unsafe { ShellExecuteW(none, verb.as_ptr(), exe.as_ptr(), args.as_ptr(), std::ptr::null(), SW_SHOWNORMAL) };
+    // Values above 32 mean success.
+    if r as usize > 32 { Ok(()) } else { Err(io::Error::last_os_error()) }
 }
 
 #[cfg(test)]

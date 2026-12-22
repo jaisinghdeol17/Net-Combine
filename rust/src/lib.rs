@@ -1,10 +1,15 @@
 pub mod apps;
+pub mod autostart;
 pub mod balancer;
 pub mod config;
 pub mod dnscache;
 pub mod engine;
 pub mod log;
+pub mod installer;
+pub mod logo;
 pub mod measure;
 pub mod model;
 pub mod relay;
+pub mod ui;
+pub mod updater;
 pub mod win;

@@ -207,6 +207,11 @@ fn process_names() -> HashMap<u32, String> {
     out
 }
 
+/// Whether a program file of this name runs, in any session.
+pub fn is_running(exe: &str) -> bool {
+    process_names().values().any(|n| n.eq_ignore_ascii_case(exe))
+}
+
 /// A friendly name for a program file.
 fn label(exe: &str) -> String {
     let stem = Path::new(exe.trim()).file_stem().unwrap_or_default().to_string_lossy();

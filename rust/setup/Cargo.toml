@@ -1,0 +1,13 @@
+[package]
+name = "netcombine-setup"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "NetCombine Setup"
+
+[dependencies]
+netcombine = { path = ".." }
+
+[build-dependencies]
+flate2 = "1.1.11"
+winresource = "0.1.34"
