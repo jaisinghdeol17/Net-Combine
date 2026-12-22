@@ -1,11 +1,13 @@
 //! The NetCombine window. Everything is drawn at fixed positions: the windows never change size.
 pub mod app;
 pub mod dashboard;
+mod host;
+mod paint;
 pub mod setup;
 
 use crate::model::AdapterKind;
-use eframe::egui::text::{LayoutJob, TextFormat, TextWrapping};
-use eframe::egui::{
+use egui::text::{LayoutJob, TextFormat, TextWrapping};
+use egui::{
     Color32, ColorImage, Context, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Id, Painter,
     Pos2, Rect, Response, Sense, Shape, Stroke, StrokeKind, TextureHandle, TextureOptions, Ui, Vec2, pos2, vec2,
 };
@@ -93,7 +95,7 @@ pub fn prepare(ctx: &Context) {
 pub fn logo(ctx: &Context) -> TextureHandle {
     const SIZE: usize = 128;
     let image = ColorImage::from_rgba_unmultiplied([SIZE, SIZE], &crate::logo::render(SIZE));
-    ctx.load_texture("logo", image, TextureOptions::LINEAR.with_mipmap_mode(Some(eframe::egui::TextureFilter::Linear)))
+    ctx.load_texture("logo", image, TextureOptions::LINEAR.with_mipmap_mode(Some(egui::TextureFilter::Linear)))
 }
 
 /// Eases values towards their targets. Asks for another frame only while something still moves,
@@ -154,7 +156,7 @@ impl<'a> Canvas<'a> {
         Self { ui, p, motion }
     }
 
-    fn galley(&self, s: &str, Font(size, weight, colour): Font, width: f32, rows: usize) -> Arc<eframe::egui::Galley> {
+    fn galley(&self, s: &str, Font(size, weight, colour): Font, width: f32, rows: usize) -> Arc<egui::Galley> {
         let font_id = FontId::new(size, FontFamily::Name(FONTS[weight as usize].0.into()));
         let mut job = LayoutJob::single_section(s.to_owned(), TextFormat { font_id, color: c(colour), ..Default::default() });
         job.wrap = TextWrapping { max_width: width, max_rows: rows, break_anywhere: rows == 1, ..Default::default() };
@@ -264,7 +266,7 @@ impl<'a> Canvas<'a> {
 
     /// The bar at the top of a window: moves it, minimizes it and closes it.
     fn title_bar(&mut self, logo: &TextureHandle, logo_size: f32) -> Option<TitleButton> {
-        use eframe::egui::ViewportCommand;
+        use egui::ViewportCommand;
         let full = self.ui.max_rect();
         let bar = Rect::from_min_size(full.min, vec2(full.width(), 38.0));
         self.p.rect_filled(bar, 0, c(BAR));
@@ -315,38 +317,15 @@ fn sentence(s: &str) -> String {
 }
 
 /// Options shared by the main window and Setup: fixed size, own title bar.
-fn window(title: &str, size: [f32; 2]) -> eframe::NativeOptions {
-    use eframe::egui_wgpu::{WgpuConfiguration, WgpuSetup, WgpuSetupCreateNew};
-    // A few flat shapes need neither the fast graphics card nor memory set aside for games.
-    let mut gpu = WgpuSetupCreateNew::without_display_handle();
-    gpu.power_preference = wgpu::PowerPreference::LowPower;
-    let device = gpu.device_descriptor.clone();
-    gpu.device_descriptor = Arc::new(move |a| wgpu::DeviceDescriptor {
-        memory_hints: wgpu::MemoryHints::MemoryUsage,
-        ..device(a)
-    });
-    let icon = eframe::egui::IconData { rgba: crate::logo::render(64), width: 64, height: 64 };
-    eframe::NativeOptions {
-        viewport: eframe::egui::ViewportBuilder::default()
-            .with_title(title)
-            .with_icon(icon)
-            .with_decorations(false)
-            .with_resizable(false)
-            .with_maximize_button(false)
-            .with_drag_and_drop(false)
-            .with_inner_size(size),
-        centered: true,
-        wgpu_options: WgpuConfiguration { wgpu_setup: WgpuSetup::CreateNew(gpu), ..Default::default() },
-        ..Default::default()
-    }
-}
-
-fn window_handle(cc: &eframe::CreationContext<'_>) -> crate::win::window::Window {
-    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-    match cc.window_handle().map(|h| h.as_raw()) {
-        Ok(RawWindowHandle::Win32(h)) => crate::win::window::Window(h.hwnd.get()),
-        _ => Default::default(),
-    }
+fn window(title: &str, size: [f32; 2]) -> egui::ViewportBuilder {
+    egui::ViewportBuilder::default()
+        .with_title(title)
+        .with_icon(egui::IconData { rgba: crate::logo::render(64), width: 64, height: 64 })
+        .with_decorations(false)
+        .with_resizable(false)
+        .with_maximize_button(false)
+        .with_drag_and_drop(false)
+        .with_inner_size(size)
 }
 
 #[cfg(test)]

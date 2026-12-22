@@ -4,7 +4,10 @@ use std::ptr;
 use std::time::{Duration, Instant};
 use windows_sys::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, HWND, LocalFree, WAIT_OBJECT_0};
 use windows_sys::Win32::Graphics::Dwm::{
-    DWMWA_CLOAK, DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute,
+    DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute,
+};
+use windows_sys::Win32::Graphics::Gdi::{
+    BI_RGB, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS, GetDC, ReleaseDC, SetDIBitsToDevice,
 };
 use windows_sys::Win32::Security::Authorization::{
     ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1,
@@ -13,7 +16,7 @@ use windows_sys::Win32::Security::SECURITY_ATTRIBUTES;
 use windows_sys::Win32::System::Threading::{
     CreateEventW, CreateMutexW, EVENT_MODIFY_STATE, INFINITE, OpenEventW, SYNCHRONIZATION_SYNCHRONIZE, SetEvent, WaitForSingleObject,
 };
-use windows_sys::Win32::UI::WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow, IsWindowVisible};
+use windows_sys::Win32::UI::WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow};
 
 const MUTEX: &str = r"Local\NetCombine_SingleInstance_v1";
 const EVENT: &str = r"Local\NetCombine_WakeWindow_v1";
@@ -126,14 +129,34 @@ impl Window {
         self.set(DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND);
     }
 
-    /// Keeps the window off the screen even while it counts as shown.
-    pub fn cloak(self, on: bool) {
-        self.set(DWMWA_CLOAK, i32::from(on));
-    }
-
-    pub fn visible(self) -> bool {
-        // SAFETY: a window that is gone counts as not visible.
-        unsafe { IsWindowVisible(self.0 as HWND) != 0 }
+    /// Puts a picture (`0x00RRGGBB`, from the top row down) into the window, `top` rows down.
+    pub fn show_picture(self, width: usize, top: usize, pixels: &[u32]) {
+        if pixels.is_empty() || !pixels.len().is_multiple_of(width) {
+            return;
+        }
+        let (w, h) = (width as i32, (pixels.len() / width) as i32);
+        let about = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: w,
+                biHeight: -h, // the first row is the top one
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let hwnd = self.0 as HWND;
+        // SAFETY: `pixels` holds exactly the rows described; a window that is gone gives no DC.
+        unsafe {
+            let dc = GetDC(hwnd);
+            if !dc.is_null() {
+                let (data, rows) = (pixels.as_ptr().cast(), h as u32);
+                SetDIBitsToDevice(dc, 0, top as i32, width as u32, rows, 0, 0, 0, rows, data, &about, DIB_RGB_COLORS);
+                ReleaseDC(hwnd, dc);
+            }
+        }
     }
 
     fn set(self, what: i32, value: i32) {

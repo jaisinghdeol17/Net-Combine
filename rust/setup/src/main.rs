@@ -35,7 +35,7 @@ fn main() {
     } else if quiet {
         installer::install(PAYLOAD, &dir, Options { desktop: true, start_menu: true, update: false }, &silent)
     } else {
-        ui::setup::run(PAYLOAD, dir, uninstall).map_err(|e| e.to_string())
+        ui::setup::run(PAYLOAD, dir, uninstall)
     };
     if let Err(e) = result {
         eprintln!("Setup error: {e}");

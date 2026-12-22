@@ -7,14 +7,13 @@ use crate::apps::AppUsage;
 use crate::balancer::Snapshot;
 use crate::engine::{Phase, Status};
 use crate::model::{AdapterConfig, AdapterInfo, AdapterState, Mode};
-use eframe::egui::{Event, PointerButton, RawInput};
-use eframe::egui_wgpu::{Renderer, RendererOptions, ScreenDescriptor};
+use egui::{Event, PointerButton, RawInput};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
 const SCALE: f32 = 1.5;
 
-type First = Arc<std::sync::Mutex<Option<eframe::egui::TexturesDelta>>>;
+type First = Arc<std::sync::Mutex<Option<egui::TexturesDelta>>>;
 
 fn link(id: u32, name: &str, about: &str, kind: AdapterKind, ms: Option<u32>, rates: [f64; 3], conns: i64) -> AdapterState {
     AdapterState {
@@ -64,8 +63,8 @@ fn status(running: bool) -> Status {
 }
 
 /// Runs a few frames of `draw` and returns the last one as shapes.
-fn frames(ctx: &Context, size: Vec2, seconds: f64, events: &[Event], mut draw: impl FnMut(&mut Ui)) -> eframe::egui::FullOutput {
-    let mut out = eframe::egui::FullOutput::default();
+fn frames(ctx: &Context, size: Vec2, seconds: f64, events: &[Event], mut draw: impl FnMut(&mut Ui)) -> egui::FullOutput {
+    let mut out = egui::FullOutput::default();
     let n = (seconds * 60.0) as usize + 3;
     for i in 0..n {
         let input = RawInput {
@@ -92,71 +91,21 @@ fn context() -> (Context, TextureHandle) {
     (ctx, l)
 }
 
-fn save(path: &Path, ctx: &Context, size: Vec2, mut out: eframe::egui::FullOutput) {
+fn save(path: &Path, ctx: &Context, size: Vec2, mut out: egui::FullOutput) {
     let first = ctx.data(|d| d.get_temp::<First>(Id::unique("first"))).and_then(|f| f.lock().unwrap().take());
     if let Some(mut f) = first {
         f.append(std::mem::take(&mut out.textures_delta));
         out.textures_delta = f;
     }
     let (w, h) = ((size.x * SCALE) as u32, (size.y * SCALE) as u32);
-    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
-    let adapter = pollster::block_on(instance.request_adapter(&Default::default())).unwrap();
-    let (device, queue) = pollster::block_on(adapter.request_device(&Default::default())).unwrap();
-    let format = wgpu::TextureFormat::Rgba8Unorm;
-    let mut renderer = Renderer::new(&device, format, RendererOptions::default());
-    for (id, deltas) in &out.textures_delta.set {
-        for delta in deltas {
-            renderer.update_texture(&device, &queue, *id, delta);
-        }
-    }
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
-        label: None,
-        size: wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-        view_formats: &[],
-    });
-    let view = texture.create_view(&Default::default());
-    let jobs = ctx.tessellate(std::mem::take(&mut out.shapes), SCALE);
-    let screen = ScreenDescriptor { size_in_pixels: [w, h], pixels_per_point: SCALE };
-    let mut enc = device.create_command_encoder(&Default::default());
-    renderer.update_buffers(&device, &queue, &mut enc, &jobs, &screen);
-    {
-        let attachment = wgpu::RenderPassColorAttachment {
-            view: &view,
-            depth_slice: None,
-            resolve_target: None,
-            ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Store },
-        };
-        let mut pass = enc
-            .begin_render_pass(&wgpu::RenderPassDescriptor { color_attachments: &[Some(attachment)], ..Default::default() })
-            .forget_lifetime();
-        renderer.render(&mut pass, &jobs, &screen);
-    }
+    let mut painter = paint::Painter::default();
+    painter.resize(w as usize, h as usize);
+    painter.update_textures(&out.textures_delta);
     out.textures_delta.clear();
-    let row = (w * 4).next_multiple_of(256);
-    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
-        label: None,
-        size: u64::from(row * h),
-        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-        mapped_at_creation: false,
-    });
-    enc.copy_texture_to_buffer(
-        texture.as_image_copy(),
-        wgpu::TexelCopyBufferInfo {
-            buffer: &buffer,
-            layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(row), rows_per_image: None },
-        },
-        texture.size(),
-    );
-    queue.submit([enc.finish()]);
-    buffer.slice(..).map_async(wgpu::MapMode::Read, |r| r.unwrap());
-    device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
-    let data = buffer.slice(..).get_mapped_range().unwrap();
-    let pixels: Vec<u8> = data.chunks(row as usize).flat_map(|r| r[..w as usize * 4].to_vec()).collect();
+    let t = Instant::now();
+    painter.draw(ctx, std::mem::take(&mut out.shapes), SCALE, Color32::BLACK);
+    println!("{}: {:.2} ms", path.display(), t.elapsed().as_secs_f64() * 1e3);
+    let pixels: Vec<u8> = painter.pixels.iter().flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8, 255]).collect();
     let mut png = png::Encoder::new(std::fs::File::create(path).unwrap(), w, h);
     png.set_color(png::ColorType::Rgba);
     png.set_depth(png::BitDepth::Eight);
@@ -193,7 +142,7 @@ fn show(ui: &mut Ui, s: &Scene, logo: &TextureHandle, memory: &mut Memory) -> Op
 }
 
 #[test]
-#[ignore = "needs a graphics card and NETCOMBINE_PREVIEW"]
+#[ignore = "needs NETCOMBINE_PREVIEW"]
 fn preview() {
     let dir = std::path::PathBuf::from(std::env::var("NETCOMBINE_PREVIEW").expect("a folder"));
     let mut plain = status(false);
@@ -267,4 +216,44 @@ fn every_button_works() {
     assert_eq!(click(&scene(plain.clone()), 540.0, 220.0), None, "GO needs administrator rights");
     let blocked = Scene { update: Update::Checking, ..scene(status(false)) };
     assert_eq!(click(&blocked, 540.0, 240.0), None, "nothing works during an update");
+}
+
+/// Drawing only what changed must give the same picture as drawing everything.
+#[test]
+fn partial_drawing_matches_full_drawing() {
+    let (ctx, logo) = context();
+    let mut memory = Memory::default();
+    let first = ctx.data(|d| d.get_temp::<First>(Id::unique("first"))).unwrap();
+    let mut textures = first.lock().unwrap().take().unwrap();
+    let mut painters = [paint::Painter::default(), paint::Painter::default()];
+    let (w, h) = ((MAIN.x * SCALE) as usize, (MAIN.y * SCALE) as usize);
+    let mut rows = Vec::new();
+    for i in 0..240 {
+        // The GO page, then the dashboard, whose numbers change now and then.
+        let mut s = scene(status(i >= 60));
+        if i >= 150 {
+            s.status.links.rx_mbps *= 0.7;
+        }
+        let at = pos2(200.0 + 4.0 * i as f32, 80.0 + i as f32);
+        let input = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, MAIN)),
+            time: Some(i as f64 / 60.0),
+            events: vec![Event::PointerMoved(at)],
+            ..Default::default()
+        };
+        let mut out = ctx.run_ui(input, |ui| _ = show(ui, &s, &logo, &mut memory));
+        textures.append(std::mem::take(&mut out.textures_delta));
+        for p in &mut painters {
+            p.resize(w, h);
+            p.update_textures(&textures);
+        }
+        textures.clear();
+        rows.push(painters[0].draw(&ctx, out.shapes.clone(), SCALE, Color32::BLACK).len());
+        painters[1].forget();
+        painters[1].draw(&ctx, out.shapes, SCALE, Color32::BLACK);
+        let part = |v: u32, i: u32| (v >> (8 * i) & 0xFF) as i32;
+        let same = |(a, b): (&u32, &u32)| (0..3).all(|i| (part(*a, i) - part(*b, i)).abs() <= 2);
+        assert!(painters[0].pixels.iter().zip(&painters[1].pixels).all(same), "frame {i} differs");
+    }
+    assert!(rows[20..55].iter().all(|&r| r < h * 2 / 3), "the GO animation redraws too much: {rows:?}");
 }

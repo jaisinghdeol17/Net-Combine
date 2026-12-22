@@ -110,7 +110,9 @@ pub fn draw(ui: &mut Ui, m: &Model, memory: &mut Memory) -> Option<Action> {
             false
         } else {
             action = action.or(go_screen(&mut cv, m, rise));
-            s.elevated && (s.links.active_links > 0 || m.connecting)
+            // The ripples rest while another window is in use.
+            let watched = cv.ui.input(|i| i.focused);
+            s.elevated && (m.connecting || watched && s.links.active_links > 0)
         }
     };
     if memory.motion.moving {

@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 - **NetCombine is rewritten in Rust.** It looks and works the same and keeps your settings, with
   smaller downloads.
+- The window uses far less memory and no longer needs the graphics card.
 - Ethernet becomes Windows' first choice automatically. While NetCombine isn't combining, it checks
   the order Windows uses and corrects it if another link comes before a wired one that has internet.
   It needs administrator rights, and Windows remembers the change.

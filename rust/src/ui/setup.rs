@@ -173,38 +173,31 @@ struct Setup {
 }
 
 /// Shows Setup, or the uninstaller.
-pub fn run(payload: &'static [u8], dir: PathBuf, uninstall: bool) -> eframe::Result {
+pub fn run(payload: &'static [u8], dir: PathBuf, uninstall: bool) -> Result<(), String> {
     let title = if uninstall { "Uninstall NetCombine" } else { "NetCombine Setup" };
-    eframe::run_native(
-        title,
-        super::window(title, [540.0, 408.0]),
-        Box::new(move |cc| {
-            prepare(&cc.egui_ctx);
-            window_handle(cc).style();
-            Ok(Box::new(Setup {
-                uninstall,
-                dir,
-                payload,
-                choices: Choices { desktop: true, start_menu: true, launch: true },
-                step: Arc::new(Mutex::new(Step::Ready)),
-                logo: logo(&cc.egui_ctx),
-                motion: Motion::default(),
-            }))
-        }),
-    )
+    super::host::run(super::window(title, [540.0, 408.0]), false, move |ctx, window| {
+        prepare(ctx);
+        window.style();
+        Setup {
+            uninstall,
+            dir,
+            payload,
+            choices: Choices { desktop: true, start_menu: true, launch: true },
+            step: Arc::new(Mutex::new(Step::Ready)),
+            logo: logo(ctx),
+            motion: Motion::default(),
+        }
+    })
 }
 
-impl eframe::App for Setup {
-    fn logic(&mut self, ctx: &Context, _: &mut eframe::Frame) {
+impl super::host::App for Setup {
+    fn may_close(&mut self) -> bool {
         // Closing halfway would leave a broken installation.
-        let busy = matches!(*self.step.lock().unwrap(), Step::Working(..));
-        if busy && ctx.input(|i| i.viewport().close_requested()) {
-            ctx.send_viewport_cmd(eframe::egui::ViewportCommand::CancelClose);
-        }
+        !matches!(*self.step.lock().unwrap(), Step::Working(..))
     }
 
-    fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
-        use eframe::egui::ViewportCommand;
+    fn ui(&mut self, ui: &mut Ui) {
+        use egui::ViewportCommand;
         let step = self.step.lock().unwrap().clone();
         let dir = self.dir.display().to_string();
         let page = Page { uninstall: self.uninstall, dir: &dir, step: &step, logo: &self.logo };

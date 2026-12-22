@@ -5,7 +5,7 @@ use crate::win::tray::{self, Tray};
 use crate::win::window::{Instance, Window};
 use crate::win::{icon, sys};
 use crate::{autostart, ui, updater};
-use eframe::egui::{ColorImage, Context, TextureHandle, TextureOptions, Ui, ViewportCommand};
+use egui::{ColorImage, Context, TextureHandle, TextureOptions, Ui, ViewportCommand};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -53,7 +53,7 @@ fn background(f: impl FnOnce() + Send + 'static) {
 }
 
 /// Shows the window and returns when the user exits.
-pub fn run(engine: Arc<Engine>, instance: Instance, start_in_tray: bool) -> eframe::Result {
+pub fn run(engine: Arc<Engine>, instance: Instance, start_in_tray: bool) -> Result<(), String> {
     let shared = Arc::new(Shared {
         view: Mutex::new(View {
             status: engine.status(),
@@ -78,23 +78,16 @@ pub fn run(engine: Arc<Engine>, instance: Instance, start_in_tray: bool) -> efra
         switching: Mutex::new(()),
     });
     shared.become_instance(instance);
-    let mut options = ui::window("NetCombine — Multi-WAN Internet Combiner", [1080.0, 582.0]);
-    options.viewport = options.viewport.with_visible(!start_in_tray);
+    let builder = ui::window("NetCombine — Multi-WAN Internet Combiner", [1080.0, 582.0]);
     let s = shared.clone();
-    let result = eframe::run_native(
-        "NetCombine",
-        options,
-        Box::new(move |cc| {
-            ui::prepare(&cc.egui_ctx);
-            let window = ui::window_handle(cc);
-            window.style();
-            window.cloak(start_in_tray);
-            let _ = s.window.set(window);
-            let _ = s.ctx.set(cc.egui_ctx.clone());
-            s.clone().start();
-            Ok(Box::new(Main { logo: ui::logo(&cc.egui_ctx), shared: s, memory: Memory::default() }))
-        }),
-    );
+    let result = ui::host::run(builder, start_in_tray, move |ctx, window| {
+        ui::prepare(ctx);
+        window.style();
+        let _ = s.window.set(window);
+        let _ = s.ctx.set(ctx.clone());
+        s.clone().start();
+        Main { logo: ui::logo(ctx), shared: s, memory: Memory::default() }
+    });
     if let Some(t) = shared.tray.get() {
         t.close();
     }
@@ -108,21 +101,18 @@ struct Main {
     logo: TextureHandle,
 }
 
-impl eframe::App for Main {
-    fn logic(&mut self, ctx: &Context, _: &mut eframe::Frame) {
-        if ctx.input(|i| i.viewport().close_requested()) && !self.shared.quitting.load(Ordering::Relaxed) {
-            ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+impl ui::host::App for Main {
+    fn may_close(&mut self) -> bool {
+        let quitting = self.shared.quitting.load(Ordering::Relaxed);
+        if !quitting {
             self.shared.hide();
         }
+        quitting
     }
 
-    fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut Ui) {
         if self.shared.hidden.load(Ordering::Relaxed) {
-            if !self.shared.window.get().is_some_and(|w| w.visible()) {
-                return; // nobody can see it
-            }
-            // The library shows every new window by itself, also one that starts in the tray.
-            ui.send_viewport_cmd(ViewportCommand::Visible(false));
+            return; // nobody can see it
         }
         let action = {
             let v = self.shared.view.lock().unwrap();
@@ -326,9 +316,6 @@ impl Shared {
 
     fn show(&self) {
         self.hidden.store(false, Ordering::Relaxed);
-        if let Some(w) = self.window.get() {
-            w.cloak(false);
-        }
         self.view.lock().unwrap().status = self.engine.status();
         self.command(ViewportCommand::Visible(true));
         self.command(ViewportCommand::Minimized(false));
