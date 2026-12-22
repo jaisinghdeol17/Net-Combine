@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 use std::{fs, ptr};
 use windows_sys::Win32::Foundation::{
-    CloseHandle, ERROR_BUFFER_OVERFLOW, ERROR_NO_MORE_ITEMS, GetLastError, HANDLE, WAIT_OBJECT_0,
+    CloseHandle, ERROR_NO_MORE_ITEMS, GetLastError, HANDLE, WAIT_OBJECT_0,
 };
 use windows_sys::Win32::System::LibraryLoader::{GetProcAddress, LOAD_WITH_ALTERED_SEARCH_PATH, LoadLibraryExW};
 use windows_sys::Win32::System::Threading::{CreateEventW, INFINITE, SetEvent, WaitForMultipleObjects};
@@ -26,8 +26,8 @@ const DLL_SHA256: &str = "f7ba89005544be9d85231a9e0d5f23b2d15b3311667e2dad0debd3
 const RING_BYTES: u32 = 0x80_0000;
 
 /// Fixed identity, so Windows reuses one adapter and network instead of making new ones.
-const ADAPTER_GUID: GUID =
-    GUID { data1: 0x7A9C3E10, data2: 0x5E4B, data3: 0x4C89, data4: [0x91, 0x2F, 0x4E, 0x45, 0x54, 0x43, 0x4D, 0x42] };
+pub const ADAPTER_ID: u128 = 0x7A9C3E10_5E4B_4C89_912F_4E4554434D42;
+const ADAPTER_GUID: GUID = GUID::from_u128(ADAPTER_ID);
 
 type Raw = *mut c_void;
 
@@ -205,22 +205,19 @@ impl Session {
         unsafe { WaitForMultipleObjects(2, events.as_ptr(), 0, INFINITE) == WAIT_OBJECT_0 + 1 }
     }
 
-    /// Hands one packet to Windows. Returns false if the ring is full and it was dropped, as a
-    /// busy network would do; TCP then sends it again.
-    pub fn send(&self, packet: &[u8]) -> Result<bool> {
+    /// Hands Windows one packet of `len` bytes, written by `fill`. If the ring is full the packet
+    /// is lost, as on a busy network; TCP then sends it again.
+    pub fn send_with(&self, len: usize, fill: &mut dyn FnMut(&mut [u8])) {
         let api = self.adapter.api;
-        // SAFETY: Wintun returns `packet.len()` writable bytes, handed back by `send`.
+        // SAFETY: Wintun returns `len` writable bytes, handed back by `send`.
         unsafe {
-            let p = (api.allocate)(self.raw, packet.len() as u32);
+            let p = (api.allocate)(self.raw, len as u32);
             if p.is_null() {
-                return match GetLastError() {
-                    ERROR_BUFFER_OVERFLOW => Ok(false),
-                    code => Err(Error::from_raw_os_error(code as i32)),
-                };
+                fill(&mut vec![0; len]);
+                return;
             }
-            ptr::copy_nonoverlapping(packet.as_ptr(), p, packet.len());
+            fill(std::slice::from_raw_parts_mut(p, len));
             (api.send)(self.raw, p);
-            Ok(true)
         }
     }
 

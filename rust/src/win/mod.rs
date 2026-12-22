@@ -1,8 +1,10 @@
 //! Everything that talks to Windows.
 pub mod adapters;
+pub mod nla;
 pub mod procs;
 pub mod routes;
 pub mod socket;
+pub mod sys;
 pub mod wintun;
 
 /// Name of the virtual adapter, as shown in Windows Settings.

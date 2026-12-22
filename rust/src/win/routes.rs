@@ -47,6 +47,21 @@ pub fn index_of(luid: u64) -> Result<u32> {
     Ok(idx)
 }
 
+/// Gives the adapter its plain name back if Windows called it "NetCombine 2".
+pub fn ensure_name(luid: u64) {
+    let mut buf = [0u16; 257];
+    // SAFETY: the length matches the buffer.
+    if unsafe { ConvertInterfaceLuidToAlias(&luid_of(luid), buf.as_mut_ptr(), buf.len()) } != 0 {
+        return;
+    }
+    let len = buf.iter().position(|c| *c == 0).unwrap_or(0);
+    let name = String::from_utf16_lossy(&buf[..len]);
+    if !name.is_empty() && !name.eq_ignore_ascii_case(TUNNEL_NAME) {
+        let (from, to) = (format!("name={name}"), format!("newname={TUNNEL_NAME}"));
+        let _ = super::sys::run_hidden("netsh.exe", &["interface", "set", "interface", &from, &to]);
+    }
+}
+
 /// Address, packet size and DNS servers of the virtual adapter, then the routes.
 pub fn configure(luid: u64, dns: &[Ipv4Addr]) -> Result<()> {
     set_address(luid)?;
