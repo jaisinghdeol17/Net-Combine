@@ -88,6 +88,7 @@ pub fn run(engine: Arc<Engine>, instance: Instance, start_in_tray: bool) -> efra
             ui::prepare(&cc.egui_ctx);
             let window = ui::window_handle(cc);
             window.style();
+            window.cloak(start_in_tray);
             let _ = s.window.set(window);
             let _ = s.ctx.set(cc.egui_ctx.clone());
             s.clone().start();
@@ -116,6 +117,10 @@ impl eframe::App for Main {
     }
 
     fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
+        if self.shared.hidden.load(Ordering::Relaxed) {
+            // The library shows every new window by itself, also one that starts in the tray.
+            ui.send_viewport_cmd(ViewportCommand::Visible(false));
+        }
         let action = {
             let v = self.shared.view.lock().unwrap();
             let flipped = v.flipped.iter().map(|(k, f)| (*k, f.0)).collect();
@@ -311,6 +316,9 @@ impl Shared {
 
     fn show(&self) {
         self.hidden.store(false, Ordering::Relaxed);
+        if let Some(w) = self.window.get() {
+            w.cloak(false);
+        }
         self.view.lock().unwrap().status = self.engine.status();
         self.command(ViewportCommand::Visible(true));
         self.command(ViewportCommand::Minimized(false));

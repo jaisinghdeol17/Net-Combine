@@ -316,6 +316,15 @@ fn sentence(s: &str) -> String {
 
 /// Options shared by the main window and Setup: fixed size, own title bar.
 fn window(title: &str, size: [f32; 2]) -> eframe::NativeOptions {
+    use eframe::egui_wgpu::{WgpuConfiguration, WgpuSetup, WgpuSetupCreateNew};
+    // A few flat shapes need neither the fast graphics card nor memory set aside for games.
+    let mut gpu = WgpuSetupCreateNew::without_display_handle();
+    gpu.power_preference = wgpu::PowerPreference::LowPower;
+    let device = gpu.device_descriptor.clone();
+    gpu.device_descriptor = Arc::new(move |a| wgpu::DeviceDescriptor {
+        memory_hints: wgpu::MemoryHints::MemoryUsage,
+        ..device(a)
+    });
     let icon = eframe::egui::IconData { rgba: crate::logo::render(64), width: 64, height: 64 };
     eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
@@ -327,6 +336,7 @@ fn window(title: &str, size: [f32; 2]) -> eframe::NativeOptions {
             .with_drag_and_drop(false)
             .with_inner_size(size),
         centered: true,
+        wgpu_options: WgpuConfiguration { wgpu_setup: WgpuSetup::CreateNew(gpu), ..Default::default() },
         ..Default::default()
     }
 }

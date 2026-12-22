@@ -3,7 +3,7 @@ use super::wide;
 use std::ptr;
 use windows_sys::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, HWND, LocalFree};
 use windows_sys::Win32::Graphics::Dwm::{
-    DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute,
+    DWMWA_CLOAK, DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute,
 };
 use windows_sys::Win32::Security::Authorization::{
     ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1,
@@ -13,8 +13,7 @@ use windows_sys::Win32::System::Threading::{
     CreateEventW, CreateMutexW, EVENT_MODIFY_STATE, INFINITE, OpenEventW, SetEvent, WaitForSingleObject,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    ASFW_ANY, AllowSetForegroundWindow, IsIconic, SW_HIDE, SW_RESTORE, SW_SHOW, SetForegroundWindow, ShowWindow,
-};
+    ASFW_ANY, AllowSetForegroundWindow};
 
 const MUTEX: &str = r"Local\NetCombine_SingleInstance_v1";
 const EVENT: &str = r"Local\NetCombine_WakeWindow_v1";
@@ -91,32 +90,20 @@ impl Instance {
 pub struct Window(pub isize);
 
 impl Window {
-    fn raw(self) -> HWND {
-        self.0 as HWND
-    }
-
-    pub fn hide(self) {
-        // SAFETY: an invalid window is reported, not dereferenced.
-        unsafe { ShowWindow(self.raw(), SW_HIDE) };
-    }
-
-    pub fn show(self) {
-        // SAFETY: as above.
-        unsafe {
-            let how = if IsIconic(self.raw()) != 0 { SW_RESTORE } else { SW_SHOW };
-            ShowWindow(self.raw(), how);
-            SetForegroundWindow(self.raw());
-        }
-    }
-
     /// Rounded corners and dark edges on Windows 11.
     pub fn style(self) {
-        for (what, value) in
-            [(DWMWA_USE_IMMERSIVE_DARK_MODE, 1i32), (DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND)]
-        {
-            // SAFETY: both attributes take a pointer to a 32-bit value.
-            unsafe { DwmSetWindowAttribute(self.raw(), what as u32, (&raw const value).cast(), 4) };
-        }
+        self.set(DWMWA_USE_IMMERSIVE_DARK_MODE, 1);
+        self.set(DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND);
+    }
+
+    /// Keeps the window off the screen even while it counts as shown.
+    pub fn cloak(self, on: bool) {
+        self.set(DWMWA_CLOAK, i32::from(on));
+    }
+
+    fn set(self, what: i32, value: i32) {
+        // SAFETY: these attributes take a pointer to a 32-bit value; a window that is gone is reported.
+        unsafe { DwmSetWindowAttribute(self.0 as HWND, what as u32, (&raw const value).cast(), 4) };
     }
 }
 

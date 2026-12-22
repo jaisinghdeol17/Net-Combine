@@ -689,7 +689,7 @@ mod tests {
 
     #[test]
     fn numbers_read_well() {
-        assert_eq!([0.0, 0.04, 3.14, 9.96, 484.4].map(mbps), ["0 Mbps", "0 Mbps", "3.1 Mbps", "10 Mbps", "484 Mbps"]);
+        assert_eq!([0.0, 0.04, 3.12, 9.96, 484.4].map(mbps), ["0 Mbps", "0 Mbps", "3.1 Mbps", "10 Mbps", "484 Mbps"]);
         assert_eq!([5, 1536, 150 << 20, 3 << 30].map(bytes), ["5 B", "1.5 KB", "150 MB", "3.0 GB"]);
         assert_eq!([9, 725, 11220].map(|s| duration(Duration::from_secs(s))), ["9s", "12m 05s", "3h 07m"]);
         assert_eq!(sentence("no links"), "No links");
